@@ -503,7 +503,10 @@ export default memo(function Table({
                 }));
               }}
             />
-            <span className="overflow-hidden text-ellipsis whitespace-nowrap">
+            <span
+              className="overflow-hidden text-ellipsis whitespace-nowrap"
+              title={fieldData.name}
+            >
               {fieldData.name}
             </span>
           </div>
