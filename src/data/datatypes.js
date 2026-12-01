@@ -974,10 +974,18 @@ const postgresTypesBase = {
     type: "VARCHAR",
     color: stringColor,
     checkDefault: (field) => {
-      if (strHasQuotes(field.default)) {
-        return field.default.length - 2 <= field.size;
+      const size = String(field.size ?? "").trim();
+      if (size === "") {
+        return true;
       }
-      return field.default.length <= field.size;
+      const maxLength = Number(size);
+      if (!Number.isFinite(maxLength) || maxLength < 1) {
+        return false;
+      }
+      if (field.default === "''") {
+        return true;
+      }
+      return [...String(field.default)].length <= maxLength;
     },
     hasCheck: true,
     isSized: true,

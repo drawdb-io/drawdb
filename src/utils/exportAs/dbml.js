@@ -1,7 +1,7 @@
 import { Cardinality, Constraint } from "../../data/constants";
 import { dbToTypes } from "../../data/datatypes";
 import i18n from "../../i18n/i18n";
-import { escapeQuotes } from "../exportSQL/shared";
+import { escapeQuotes, isPostgresTextType } from "../exportSQL/shared";
 import { isFunction, isKeyword, getRelationshipFields } from "../utils";
 import {
   dbmlFieldSize,
@@ -18,6 +18,10 @@ function parseDefaultDbml(field, database) {
 
   if (isKeyword(field.default) || !dbToTypes[database][field.type]?.hasQuotes) {
     return field.default;
+  }
+
+  if (isPostgresTextType(field, database) && field.default === "''") {
+    return "''";
   }
 
   return `'${escapeQuotes(field.default)}'`;
