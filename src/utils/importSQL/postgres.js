@@ -44,9 +44,17 @@ export function fromPostgres(ast, diagramDb = DB.GENERIC, existingTables = []) {
             field.name = d.column.column.expr.value;
 
             // integer[] comes as { dataType: "INTEGER", array }, text[] as "TEXT[]"
-            const dataType = d.definition.dataType.replace(/(\[\])+$/, "");
+            let dataType = d.definition.dataType.replace(/(\[\])+$/, "");
             const isArray =
               dataType !== d.definition.dataType || Boolean(d.definition.array);
+            // "timestamp with time zone" comes as TIMESTAMP with suffix WITH TIME ZONE
+            if (
+              d.definition.suffix?.join(" ").toUpperCase() === "WITH TIME ZONE"
+            ) {
+              if (dataType.toUpperCase() === "TIMESTAMP")
+                dataType = "TIMESTAMPTZ";
+              if (dataType.toUpperCase() === "TIME") dataType = "TIMETZ";
+            }
 
             let type = types.find((t) =>
               new RegExp(`^(${t.name}|"${t.name}")$`).test(dataType),
