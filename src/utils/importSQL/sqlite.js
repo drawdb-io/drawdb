@@ -217,7 +217,7 @@ export function fromSQLite(ast, diagramDb = DB.GENERIC, existingTables = []) {
         tables.push(table);
       } else if (e.keyword === "index") {
         const index = {
-          name: e.index,
+          name: e.index.name,
           unique: e.index_type === "unique",
           fields: e.index_columns.map((f) => f.column),
         };
