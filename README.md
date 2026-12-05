@@ -56,6 +56,12 @@ With the Docker image, pass the server URL when starting the container. No rebui
 docker run -p 3000:80 -e VITE_BACKEND_URL=https://your-drawdb-server.example.com ghcr.io/drawdb-io/drawdb:latest
 ```
 
+### Deploy on Appdonia
+
+[![Deploy on Appdonia](https://appdonia.com/images/badges/deploy-on-appdonia.svg)](https://appdonia.com/self-host/drawdb)
+
+[Appdonia](https://appdonia.com) deploys open-source apps on your own server.
+
 ## Contributing
 
 Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on how to contribute to this project.
