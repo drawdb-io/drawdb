@@ -42,7 +42,7 @@
     "react-dom": "^18.2.0",
     "react-hotkeys-hook": "^4.4.1",
     "react-i18next": "^14.1.1",
-    "react-router-dom": "^7.18.2",
+    "react-router-dom": "^7.18.7",
     "react-tweet": "^3.3.1",
     "usehooks-ts": "^3.1.0",
     "uuid": "^14.0.1"
