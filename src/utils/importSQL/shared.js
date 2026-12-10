@@ -32,7 +32,8 @@ export function buildSQLFromAST(ast, db = DB.MYSQL) {
   if (ast.type === "binary_expr") {
     const leftSQL = buildSQLFromAST(ast.left, db);
     const rightSQL = buildSQLFromAST(ast.right, db);
-    return `${leftSQL} ${ast.operator} ${rightSQL}`;
+    const expression = `${leftSQL} ${ast.operator} ${rightSQL}`;
+    return ast.parentheses ? `(${expression})` : expression;
   }
 
   if (ast.type === "function") {
