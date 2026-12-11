@@ -122,6 +122,8 @@ const en = {
     nullable: "Nullable",
     primary: "Primary",
     unique: "Unique",
+    indexed: "Indexed",
+    index: "Index",
     autoincrement: "Autoincrement",
     default_value: "Default",
     check: "Check expression",
