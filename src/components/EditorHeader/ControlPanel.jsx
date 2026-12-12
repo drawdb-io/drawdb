@@ -148,6 +148,7 @@ export default function ControlPanel({
   startWith,
   setStartWith,
   onBackToStart,
+  onMoveToCloud,
 }) {
   const { id: diagramId } = useParams();
 
@@ -1327,6 +1328,12 @@ export default function ControlPanel({
         shortcut: "Ctrl+Shift+S",
         disabled: layout.readOnly,
       },
+      ...(typeof onMoveToCloud === "function" && {
+        move_to_cloud: {
+          function: onMoveToCloud,
+          disabled: layout.readOnly,
+        },
+      }),
       save_as_template: {
         function: async () => {
           await db.templates
@@ -2500,6 +2507,18 @@ export default function ControlPanel({
               </div>
               {(showEditName || modal === MODAL.RENAME) && !layout.readOnly && (
                 <IconEdit />
+              )}
+              {!layout.readOnly && typeof onMoveToCloud === "function" && (
+                <Tooltip content={t("move_to_cloud")} position="bottom">
+                  <Button
+                    size="small"
+                    theme="borderless"
+                    type="primary"
+                    aria-label={t("move_to_cloud")}
+                    icon={<i className="bi bi-cloud-arrow-up text-base" />}
+                    onClick={onMoveToCloud}
+                  />
+                </Tooltip>
               )}
             </div>
             <div className="flex items-center">
