@@ -169,7 +169,6 @@ const RelationshipPath = memo(function RelationshipPath({
   }, [pathValues, composite, settings.showComments]);
 
   const pathRef = useRef();
-  const labelRef = useRef();
   const [hovered, setHovered] = useState(false);
   const [anchors, setAnchors] = useState(null);
 
@@ -178,10 +177,6 @@ const RelationshipPath = memo(function RelationshipPath({
       setAnchors(null);
       return;
     }
-
-    const labelBox = labelRef.current?.getBBox();
-    const labelWidth = labelBox?.width ?? 0;
-    const labelHeight = labelBox?.height ?? 0;
 
     let labelPoint, startPoint, endPoint;
     if (composite) {
@@ -198,13 +193,13 @@ const RelationshipPath = memo(function RelationshipPath({
 
     setAnchors({
       label: {
-        x: labelPoint.x - labelWidth / 2,
-        y: labelPoint.y + labelHeight / 2,
+        x: labelPoint.x,
+        y: labelPoint.y,
       },
       start: { x: startPoint.x, y: startPoint.y },
       end: { x: endPoint.x, y: endPoint.y },
     });
-  }, [d, composite, data.name, settings.showRelationshipLabels]);
+  }, [d, composite]);
 
   let cardinalityStart = "1";
   let cardinalityEnd = "1";
@@ -262,7 +257,8 @@ const RelationshipPath = memo(function RelationshipPath({
           fill={data.color ?? (settings.mode === "dark" ? "lightgrey" : "#333")}
           fontSize={labelFontSize}
           fontWeight={500}
-          ref={labelRef}
+          textAnchor="middle"
+          dominantBaseline="central"
           className="group-hover:fill-sky-600"
         >
           {data.name}
