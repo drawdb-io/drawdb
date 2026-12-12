@@ -281,6 +281,13 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
     navigate,
   ]);
 
+  const onMoveToCloud =
+    diagramSource === "local" && !version
+      ? cloudOnly
+        ? moveToCloud
+        : extensions.moveToCloudUpgrade
+      : undefined;
+
   const dismissMoveToCloud = () => {
     if (!loadedDiagramId) return;
     setDismissedBanners((prev) =>
@@ -554,6 +561,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
           startWith={startWith}
           setStartWith={setStartWith}
           onBackToStart={() => setShowSelectDbModal(true)}
+          onMoveToCloud={onMoveToCloud}
         />
       </IdContext.Provider>
       <div
@@ -599,21 +607,13 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
               </Button>
             </div>
           )}
-          {(cloudOnly || typeof extensions.moveToCloudUpgrade === "function") &&
-            diagramSource === "local" &&
-            !version &&
+          {typeof onMoveToCloud === "function" &&
             !dismissedBanners.has(`move:${loadedDiagramId}`) && (
               <div className="pointer-events-none absolute inset-x-0 top-3 z-50 flex justify-center">
                 <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-blue-300 bg-blue-50 px-5 py-1.5 shadow-md dark:border-sky-900/50 dark:bg-sky-900/30">
                   <i className="bi bi-hdd" />
                   <span className="text-sm">{t("move_to_cloud_prompt")}</span>
-                  <Button
-                    size="small"
-                    theme="solid"
-                    onClick={
-                      cloudOnly ? moveToCloud : extensions.moveToCloudUpgrade
-                    }
-                  >
+                  <Button size="small" theme="solid" onClick={onMoveToCloud}>
                     {t("move")}
                   </Button>
                   <Button

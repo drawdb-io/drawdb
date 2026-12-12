@@ -413,6 +413,7 @@ const en = {
     move_to_cloud_prompt:
       "This diagram is stored locally on your browser. Move it to the cloud?",
     move: "Move",
+    move_to_cloud: "Move to cloud",
     dismiss: "Dismiss",
     view_actions: "View actions",
     see_more: "See more",
