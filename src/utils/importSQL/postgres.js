@@ -3,6 +3,7 @@ import { Cardinality, Constraint, DB } from "../../data/constants";
 import { databases } from "../../data/databases";
 import { dbToTypes } from "../../data/datatypes";
 import { buildSQLFromAST, findReferencedTable } from "./shared";
+import { isPostgresTextType } from "../exportSQL/shared";
 
 const affinity = {
   [DB.POSTGRES]: new Proxy(
@@ -104,11 +105,28 @@ export function fromPostgres(ast, diagramDb = DB.GENERIC, existingTables = []) {
               } else if (d.default_val.value.type === "null") {
                 defaultValue = "NULL";
               } else if (d.default_val.value.type === "cast") {
-                defaultValue = d.default_val.value.expr.value;
+                const castExpr = d.default_val.value.expr;
+                if (castExpr?.type === "single_quote_string") {
+                  defaultValue =
+                    castExpr.value === ""
+                      ? isPostgresTextType(field, diagramDb)
+                        ? "''"
+                        : ""
+                      : castExpr.value.replace(/''/g, "'");
+                } else {
+                  defaultValue = castExpr.value;
+                }
               } else if (d.default_val.value.type === "array") {
                 defaultValue = `ARRAY[${d.default_val.value.expr_list.value
                   .map((v) => v.value ?? v.expr.value)
                   .join(", ")}]`;
+              } else if (d.default_val.value.type === "single_quote_string") {
+                defaultValue =
+                  d.default_val.value.value === ""
+                    ? isPostgresTextType(field, diagramDb)
+                      ? "''"
+                      : ""
+                    : d.default_val.value.value.replace(/''/g, "'");
               } else {
                 defaultValue = d.default_val.value.value.toString();
               }
