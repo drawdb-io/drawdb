@@ -314,7 +314,7 @@ function CardinalityLabel({ x, y, text, color, r = 12, padding = 14 }) {
         fill="white"
         strokeWidth="0.5"
         textAnchor="middle"
-        alignmentBaseline="middle"
+        dominantBaseline="central"
       >
         {text}
       </text>
