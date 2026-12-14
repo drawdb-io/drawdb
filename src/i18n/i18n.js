@@ -46,6 +46,7 @@ import { nl, dutch } from "./locales/nl";
 import { sd, sindhi } from "./locales/sd";
 import { th, thai } from "./locales/th";
 import { as, assamese } from "./locales/as";
+import { be, belarusian } from "./locales/be";
 import { bg, bulgarian } from "./locales/bg";
 import { bs, bosnian } from "./locales/bs";
 import { ms, malay } from "./locales/ms";
@@ -56,6 +57,7 @@ import { fi, finnish } from "./locales/fi";
 
 export const languages = [
   english,
+  belarusian,
   bulgarian,
   bosnian,
   chinese,
@@ -164,6 +166,7 @@ i18n
       sd,
       th,
       as,
+      be,
       bg,
       bs,
       ms,
