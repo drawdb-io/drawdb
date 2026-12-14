@@ -5,6 +5,7 @@ import {
   escapeQuotes,
   getInlineFK,
   parseDefault,
+  quoteSQLiteIdentifier,
   uniqueConstraintClause,
   getFkColumnNames,
 } from "./shared";
@@ -405,7 +406,7 @@ export function getSQLiteType(field) {
     case "VARBINARY":
       return "TEXT";
     case "ENUM":
-      return `TEXT CHECK("${field.name}" in (${field.values
+      return `TEXT CHECK(${quoteSQLiteIdentifier(field.name)} in (${field.values
         .map((v) => `'${v}'`)
         .join(", ")}))`;
     default:
@@ -419,12 +420,10 @@ function tablesToSQLite(obj) {
       const inlineFK = getInlineFK(table, obj);
       return `${
         table.comment === "" ? "" : `/* ${table.comment} */\n`
-      }CREATE TABLE IF NOT EXISTS "${table.name}" (\n${table.fields
+      }CREATE TABLE IF NOT EXISTS ${quoteSQLiteIdentifier(table.name)} (\n${table.fields
         .map(
           (field) =>
-            `${field.comment === "" ? "" : `\t-- ${field.comment}\n`}\t"${
-              field.name
-            }" ${getSQLiteType(field)}${field.notNull ? " NOT NULL" : ""}${
+            `${field.comment === "" ? "" : `\t-- ${field.comment}\n`}\t${quoteSQLiteIdentifier(field.name)} ${getSQLiteType(field)}${field.notNull ? " NOT NULL" : ""}${
               field.unique ? " UNIQUE" : ""
             }${field.default !== "" ? ` DEFAULT ${parseDefault(field, obj.database)}` : ""}${
               field.check === "" ||
@@ -437,16 +436,14 @@ function tablesToSQLite(obj) {
         table.fields.filter((f) => f.primary).length > 0
           ? `,\n\tPRIMARY KEY(${table.fields
               .filter((f) => f.primary)
-              .map((f) => `"${f.name}"`)
+              .map((f) => quoteSQLiteIdentifier(f.name))
               .join(", ")})`
           : ""
-      }${inlineFK !== "" ? ",\n" : ""}${inlineFK}${uniqueConstraintClause(table, (s) => `"${s}"`)}\n);\n${table.indices
+      }${inlineFK !== "" ? ",\n" : ""}${inlineFK}${uniqueConstraintClause(table, quoteSQLiteIdentifier)}\n);\n${table.indices
         .map(
           (i) =>
-            `\nCREATE ${i.unique ? "UNIQUE " : ""}INDEX IF NOT EXISTS "${
-              i.name
-            }"\nON "${table.name}" (${i.fields
-              .map((f) => `"${f}"`)
+            `\nCREATE ${i.unique ? "UNIQUE " : ""}INDEX IF NOT EXISTS ${quoteSQLiteIdentifier(i.name)}\nON ${quoteSQLiteIdentifier(table.name)} (${i.fields
+              .map(quoteSQLiteIdentifier)
               .join(", ")});`,
         )
         .join("\n")}`;
