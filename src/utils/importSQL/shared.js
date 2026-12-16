@@ -31,7 +31,13 @@ function quoteColumn(str, db) {
 export function buildSQLFromAST(ast, db = DB.MYSQL) {
   if (ast.type === "binary_expr") {
     const leftSQL = buildSQLFromAST(ast.left, db);
-    const rightSQL = buildSQLFromAST(ast.right, db);
+    const rightSQL =
+      (ast.operator === "IN" || ast.operator === "NOT IN") &&
+      ast.right.type === "expr_list"
+        ? `(${ast.right.value
+            .map((v) => (v.type === "null" ? "NULL" : buildSQLFromAST(v, db)))
+            .join(", ")})`
+        : buildSQLFromAST(ast.right, db);
     const expression = `${leftSQL} ${ast.operator} ${rightSQL}`;
     return ast.parentheses ? `(${expression})` : expression;
   }
