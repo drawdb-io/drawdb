@@ -1,4 +1,57 @@
+import { Parser } from "@drawdb/node-sql-parser";
+import { nanoid } from "nanoid";
 import { DB } from "../../data/constants";
+
+const exprParser = new Parser();
+
+export function exprToSQL(expr, db) {
+  if (expr.type === "column_ref")
+    return expr.column?.expr?.value ?? expr.column;
+  try {
+    return exprParser.exprToSQL(expr, { database: db });
+  } catch {
+    return "";
+  }
+}
+
+export function referencedFieldNames(definition, endTable, columnName) {
+  if (definition?.length) return definition.map(columnName);
+  return endTable.fields.filter((f) => f.primary).map((f) => f.name);
+}
+
+export function tableName(tableRef) {
+  return tableRef.table ?? tableRef.expr?.name?.name?.[0]?.value;
+}
+
+export function copiedFields(e, tables, existingTables, columnName) {
+  const findTable = (name) =>
+    findReferencedTable(tables, null, name, existingTables);
+
+  if (e.like) {
+    const source = findTable(e.like.table[0].table);
+    return (source?.fields ?? []).map((f) => ({ ...f, id: nanoid() }));
+  }
+
+  const query = e.query_expr;
+  if (query?.type !== "select" || query.from?.length !== 1) return [];
+  const source = findTable(query.from[0].table);
+  if (!source) return [];
+
+  const picked = query.columns.flatMap((c) => {
+    if (c.expr?.type !== "column_ref") return [];
+    const name = columnName(c.expr);
+    if (name === "*") return source.fields;
+    const field = source.fields.find((f) => f.name === name);
+    return field ? [{ ...field, name: c.as ?? field.name }] : [];
+  });
+  return picked.map((f) => ({
+    ...f,
+    id: nanoid(),
+    primary: false,
+    unique: false,
+    increment: false,
+  }));
+}
 
 export function findReferencedTable(
   tables,

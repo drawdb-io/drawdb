@@ -1,7 +1,14 @@
 import { nanoid } from "nanoid";
 import { Cardinality, DB } from "../../data/constants";
 import { dbToTypes } from "../../data/datatypes";
-import { buildSQLFromAST, findReferencedTable } from "./shared";
+import {
+  buildSQLFromAST,
+  copiedFields,
+  exprToSQL,
+  findReferencedTable,
+  referencedFieldNames,
+  tableName,
+} from "./shared";
 
 const affinity = {
   [DB.SQLITE]: new Proxy(
@@ -48,7 +55,6 @@ export function fromSQLite(ast, diagramDb = DB.GENERIC, existingTables = []) {
   ) => {
     const relationship = {};
     const endTableName = referenceDefinition.table[0].table;
-    const endFieldNames = referenceDefinition.definition.map((c) => c.column);
     const startFieldName = startFieldNames[0];
 
     const endTable = findReferencedTable(
@@ -58,6 +64,11 @@ export function fromSQLite(ast, diagramDb = DB.GENERIC, existingTables = []) {
       existingTables,
     );
     if (!endTable) return;
+    const endFieldNames = referencedFieldNames(
+      referenceDefinition.definition,
+      endTable,
+      (c) => c.column,
+    );
 
     const fieldPairs = [];
     for (let i = 0; i < startFieldNames.length; i++) {
@@ -104,90 +115,104 @@ export function fromSQLite(ast, diagramDb = DB.GENERIC, existingTables = []) {
     relationships.push(relationship);
   };
 
+  const parseColumn = (d) => {
+    const field = {};
+    field.id = nanoid();
+    field.name = d.column.column;
+
+    let type = d.definition?.dataType;
+    if (!dbToTypes[diagramDb][type]) {
+      type = affinity[diagramDb][type];
+    }
+    field.type = type;
+
+    if (d.definition?.expr && d.definition.expr.type === "expr_list") {
+      field.values = d.definition.expr.value.map((v) => v.value);
+    }
+    field.comment = d.comment ? d.comment.value.value : "";
+    field.unique = false;
+    if (d.unique) field.unique = true;
+    field.increment = false;
+    if (d.auto_increment) field.increment = true;
+    field.notNull = false;
+    if (d.nullable?.type === "not null") field.notNull = true;
+    field.primary = false;
+    if (d.primary_key) field.primary = true;
+    field.default = "";
+    if (d.default_val) {
+      let defaultValue = "";
+      if (d.default_val.value.type === "function") {
+        defaultValue = d.default_val.value.name.name[0].value;
+        if (d.default_val.value.args) {
+          defaultValue +=
+            "(" +
+            d.default_val.value.args.value
+              .map((v) => {
+                if (
+                  v.type === "single_quote_string" ||
+                  v.type === "double_quote_string"
+                )
+                  return "'" + v.value + "'";
+                return v.value;
+              })
+              .join(", ") +
+            ")";
+        }
+      } else if (d.default_val.value.type === "null") {
+        defaultValue = "NULL";
+      } else if (d.default_val.value.value !== undefined) {
+        defaultValue = d.default_val.value.value.toString();
+      } else {
+        defaultValue = exprToSQL(d.default_val.value, DB.SQLITE);
+      }
+      field.default = defaultValue;
+    }
+    if (d.definition?.["length"]) {
+      if (d.definition.scale) {
+        field.size = d.definition["length"] + "," + d.definition.scale;
+      } else {
+        field.size = d.definition["length"];
+      }
+    }
+    field.check = "";
+    if (d.check) {
+      field.check = buildSQLFromAST(d.check.definition[0], DB.SQLITE);
+    }
+    return field;
+  };
+
+  const addColumn = (table, d) => {
+    const field = parseColumn(d);
+    table.fields.push(field);
+
+    if (d.reference_definition) {
+      addRelationshipFromReferenceDef(
+        table,
+        [field.name],
+        d.reference_definition,
+      );
+    }
+  };
+
   const parseSingleStatement = (e) => {
     if (e.type === "create") {
       if (e.keyword === "table") {
         const table = {};
-        table.name = e.table[0].table;
+        table.name = tableName(e.table[0]);
         table.comment = "";
         table.color = "#175e7a";
-        table.fields = [];
+        table.fields = Array.isArray(e.create_definitions)
+          ? []
+          : copiedFields(e, tables, existingTables, (c) => c.column);
         table.indices = [];
         table.uniqueConstraints = [];
         table.id = nanoid();
-        e.create_definitions.forEach((d) => {
+        e.create_definitions?.forEach((d) => {
           if (d.resource === "column") {
-            const field = {};
-            field.id = nanoid();
-            field.name = d.column.column;
-
-            let type = d.definition.dataType;
-            if (!dbToTypes[diagramDb][type]) {
-              type = affinity[diagramDb][type];
-            }
-            field.type = type;
-
-            if (d.definition.expr && d.definition.expr.type === "expr_list") {
-              field.values = d.definition.expr.value.map((v) => v.value);
-            }
-            field.comment = d.comment ? d.comment.value.value : "";
-            field.unique = false;
-            if (d.unique) field.unique = true;
-            field.increment = false;
-            if (d.auto_increment) field.increment = true;
-            field.notNull = false;
-            if (d.nullable) field.notNull = true;
-            field.primary = false;
-            if (d.primary_key) field.primary = true;
-            field.default = "";
-            if (d.default_val) {
-              let defaultValue = "";
-              if (d.default_val.value.type === "function") {
-                defaultValue = d.default_val.value.name.name[0].value;
-                if (d.default_val.value.args) {
-                  defaultValue +=
-                    "(" +
-                    d.default_val.value.args.value
-                      .map((v) => {
-                        if (
-                          v.type === "single_quote_string" ||
-                          v.type === "double_quote_string"
-                        )
-                          return "'" + v.value + "'";
-                        return v.value;
-                      })
-                      .join(", ") +
-                    ")";
-                }
-              } else if (d.default_val.value.type === "null") {
-                defaultValue = "NULL";
-              } else {
-                defaultValue = d.default_val.value.value.toString();
-              }
-              field.default = defaultValue;
-            }
-            if (d.definition["length"]) {
-              if (d.definition.scale) {
-                field.size = d.definition["length"] + "," + d.definition.scale;
-              } else {
-                field.size = d.definition["length"];
-              }
-            }
-            field.check = "";
-            if (d.check) {
-              field.check = buildSQLFromAST(d.check.definition[0], DB.SQLITE);
-            }
-            table.fields.push(field);
-
-            if (d.reference_definition) {
-              addRelationshipFromReferenceDef(
-                table,
-                [field.name],
-                d.reference_definition,
-              );
-            }
+            addColumn(table, d);
           } else if (d.resource === "constraint") {
-            if (d.constraint_type === "primary key") {
+            const constraintType = d.constraint_type?.toLowerCase() ?? "";
+            if (constraintType === "primary key") {
               d.definition.forEach((c) => {
                 table.fields.forEach((f) => {
                   if (f.name === c.column && !f.primary) {
@@ -195,13 +220,13 @@ export function fromSQLite(ast, diagramDb = DB.GENERIC, existingTables = []) {
                   }
                 });
               });
-            } else if (d.constraint_type.toLowerCase() === "foreign key") {
+            } else if (constraintType === "foreign key") {
               addRelationshipFromReferenceDef(
                 table,
                 d.definition.map((c) => c.column),
                 d.reference_definition,
               );
-            } else if (d.constraint_type.toLowerCase().includes("unique")) {
+            } else if (constraintType.includes("unique")) {
               const fields = d.definition.map((c) => c.column);
               const name =
                 d.constraint ||
@@ -219,18 +244,32 @@ export function fromSQLite(ast, diagramDb = DB.GENERIC, existingTables = []) {
         const index = {
           name: e.index.name,
           unique: e.index_type === "unique",
-          fields: e.index_columns.map((f) => f.column),
+          fields: e.index_columns.map((f) =>
+            f.type === "double_quote_string" ? f.value : f.column,
+          ),
         };
 
         const table = tables.find((t) => t.name === e.table.table);
 
-        if (table) {
+        if (table && index.fields.every(Boolean)) {
           table.indices.push(index);
           table.indices.forEach((i, j) => {
             i.id = j;
           });
         }
       }
+    } else if (e.type === "alter" && Array.isArray(e.expr)) {
+      const table = tables.find((t) => t.name === e.table?.[0]?.table);
+      if (!table) return;
+      e.expr.forEach((expr) => {
+        if (
+          expr.resource === "column" &&
+          expr.action === "add" &&
+          !table.fields.some((f) => f.name === expr.column.column)
+        ) {
+          addColumn(table, expr);
+        }
+      });
     }
   };
 
