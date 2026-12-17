@@ -29,6 +29,11 @@ function quoteColumn(str, db) {
 }
 
 export function buildSQLFromAST(ast, db = DB.MYSQL) {
+  if (ast.type === "unary_expr") {
+    const expression = `${ast.operator} ${buildSQLFromAST(ast.expr, db)}`;
+    return ast.parentheses ? `(${expression})` : expression;
+  }
+
   if (ast.type === "binary_expr") {
     const leftSQL = buildSQLFromAST(ast.left, db);
     const rightSQL = buildSQLFromAST(ast.right, db);
