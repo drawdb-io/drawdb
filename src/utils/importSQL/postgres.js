@@ -2,7 +2,14 @@ import { nanoid } from "nanoid";
 import { Cardinality, Constraint, DB } from "../../data/constants";
 import { databases } from "../../data/databases";
 import { dbToTypes } from "../../data/datatypes";
-import { buildSQLFromAST, findReferencedTable } from "./shared";
+import {
+  buildSQLFromAST,
+  copiedFields,
+  exprToSQL,
+  findReferencedTable,
+  referencedFieldNames,
+  tableName,
+} from "./shared";
 
 const affinity = {
   [DB.POSTGRES]: new Proxy(
@@ -26,261 +33,210 @@ export function fromPostgres(ast, diagramDb = DB.GENERIC, existingTables = []) {
   const types = [];
   const enums = [];
 
+  const columnName = (c) => c.column?.expr?.value ?? c.column;
+
+  const actionName = (action) => action[0].toUpperCase() + action.substring(1);
+
+  const parseColumn = (d) => {
+    const field = {};
+    field.id = nanoid();
+    field.name = d.column.column.expr.value;
+
+    // integer[] comes as { dataType: "INTEGER", array }, text[] as "TEXT[]"
+    const rawType = d.definition?.dataType ?? "";
+    let dataType = rawType.replace(/(\[\])+$/, "");
+    const isArray = dataType !== rawType || Boolean(d.definition?.array);
+    // "timestamp with time zone" comes as TIMESTAMP with suffix WITH TIME ZONE
+    if (d.definition?.suffix?.join(" ").toUpperCase() === "WITH TIME ZONE") {
+      if (dataType.toUpperCase() === "TIMESTAMP") dataType = "TIMESTAMPTZ";
+      if (dataType.toUpperCase() === "TIME") dataType = "TIMETZ";
+    }
+
+    let type = types.find((t) =>
+      new RegExp(`^(${t.name}|"${t.name}")$`).test(dataType),
+    )?.name;
+    type ??= enums.find((t) =>
+      new RegExp(`^(${t.name}|"${t.name}")$`).test(dataType),
+    )?.name;
+
+    type ??= dbToTypes[diagramDb][dataType.toUpperCase()].type;
+    type ??= affinity[diagramDb][dataType.toUpperCase()];
+
+    field.type = type;
+    if (isArray && databases[diagramDb].hasArrays) field.isArray = true;
+
+    if (d.definition?.expr && d.definition.expr.type === "expr_list") {
+      field.values = d.definition.expr.value.map((v) => v.value);
+    }
+    field.comment = d.comment ? d.comment.value.value : "";
+    field.unique = false;
+    if (d.unique) field.unique = true;
+    field.increment = false;
+    if (d.auto_increment) field.increment = true;
+    field.notNull = false;
+    if (d.nullable?.type === "not null") field.notNull = true;
+    field.primary = false;
+    if (d.primary_key) field.primary = true;
+    field.default = "";
+    if (d.default_val) {
+      let defaultValue = "";
+      if (d.default_val.value.type === "function") {
+        defaultValue = d.default_val.value.name.name[0].value;
+        if (d.default_val.value.args) {
+          defaultValue +=
+            "(" +
+            d.default_val.value.args.value
+              .map((v) => {
+                if (
+                  v.type === "single_quote_string" ||
+                  v.type === "double_quote_string"
+                )
+                  return "'" + v.value + "'";
+                return v.value;
+              })
+              .join(", ") +
+            ")";
+        }
+      } else if (d.default_val.value.type === "null") {
+        defaultValue = "NULL";
+      } else if (d.default_val.value.type === "cast") {
+        defaultValue = d.default_val.value.expr.value;
+      } else if (d.default_val.value.type === "array") {
+        defaultValue = `ARRAY[${d.default_val.value.expr_list.value
+          .map((v) => v.value ?? v.expr.value)
+          .join(", ")}]`;
+      } else if (d.default_val.value.value !== undefined) {
+        defaultValue = d.default_val.value.value.toString();
+      } else {
+        defaultValue = exprToSQL(d.default_val.value, DB.POSTGRES);
+      }
+      field.default = defaultValue;
+    }
+    if (d.definition?.["length"]) {
+      if (d.definition.scale) {
+        field.size = d.definition["length"] + "," + d.definition.scale;
+      } else {
+        field.size = d.definition["length"];
+      }
+    }
+    field.check = "";
+    if (d.check) {
+      field.check = buildSQLFromAST(d.check.definition[0], DB.POSTGRES);
+    }
+    return field;
+  };
+
+  const addForeignKey = (table, startFieldNames, referenceDefinition) => {
+    const endTableName = referenceDefinition.table[0].table;
+    const startFieldName = startFieldNames[0];
+
+    const endTable = findReferencedTable(
+      tables,
+      table,
+      endTableName,
+      existingTables,
+    );
+    if (!endTable) return;
+    const endFieldNames = referencedFieldNames(
+      referenceDefinition.definition,
+      endTable,
+      columnName,
+    );
+
+    const fieldPairs = [];
+    for (let i = 0; i < startFieldNames.length; i++) {
+      const sf = table.fields.find((f) => f.name === startFieldNames[i]);
+      const ef = endTable.fields.find((f) => f.name === endFieldNames[i]);
+      if (!sf || !ef) break;
+      fieldPairs.push({ startFieldId: sf.id, endFieldId: ef.id });
+    }
+    if (fieldPairs.length !== startFieldNames.length) return;
+
+    const startField = table.fields.find((f) => f.name === startFieldName);
+
+    let updateConstraint = Constraint.NONE;
+    let deleteConstraint = Constraint.NONE;
+    referenceDefinition.on_action.forEach((c) => {
+      if (c.type === "on update") {
+        updateConstraint = actionName(c.value.value);
+      } else if (c.type === "on delete") {
+        deleteConstraint = actionName(c.value.value);
+      }
+    });
+
+    const relationship = {
+      name: `fk_${table.name}_${startFieldName}_${endTableName}`,
+      startTableId: table.id,
+      endTableId: endTable.id,
+      fields: fieldPairs,
+      endFieldId: fieldPairs[0].endFieldId,
+      startFieldId: fieldPairs[0].startFieldId,
+      id: nanoid(),
+      updateConstraint,
+      deleteConstraint,
+      cardinality: startField.unique
+        ? Cardinality.ONE_TO_ONE
+        : Cardinality.MANY_TO_ONE,
+    };
+    relationships.push(relationship);
+  };
+
+  const addConstraint = (table, d) => {
+    const constraintType = d.constraint_type?.toLowerCase() ?? "";
+    if (constraintType === "primary key") {
+      d.definition.forEach((c) => {
+        table.fields.forEach((f) => {
+          if (f.name === columnName(c) && !f.primary) {
+            f.primary = true;
+          }
+        });
+      });
+    } else if (constraintType === "foreign key") {
+      addForeignKey(
+        table,
+        d.definition.map(columnName),
+        d.reference_definition,
+      );
+    } else if (constraintType.includes("unique")) {
+      const fields = d.definition.map(columnName);
+      const name =
+        d.constraint ||
+        d.index ||
+        `${table.name}_unique_${table.uniqueConstraints.length}`;
+      table.uniqueConstraints.push({ name, fields });
+      table.uniqueConstraints.forEach((u, j) => {
+        u.id = j;
+      });
+    }
+  };
+
+  const addColumn = (table, d) => {
+    const field = parseColumn(d);
+    table.fields.push(field);
+    if (d.reference_definition) {
+      addForeignKey(table, [field.name], d.reference_definition);
+    }
+  };
+
   const parseSingleStatement = (e) => {
     if (e.type === "create") {
       if (e.keyword === "table") {
+        if (e.partition_of) return;
         const table = {};
-        table.name = e.table[0].table;
+        table.name = tableName(e.table[0]);
         table.comment = "";
         table.color = "#175e7a";
-        table.fields = [];
+        table.fields = Array.isArray(e.create_definitions)
+          ? []
+          : copiedFields(e, tables, existingTables, columnName);
         table.indices = [];
         table.uniqueConstraints = [];
         table.id = nanoid();
-        e.create_definitions.forEach((d) => {
-          const field = {};
+        e.create_definitions?.forEach((d) => {
           if (d.resource === "column") {
-            field.id = nanoid();
-            field.name = d.column.column.expr.value;
-
-            // integer[] comes as { dataType: "INTEGER", array }, text[] as "TEXT[]"
-            let dataType = d.definition.dataType.replace(/(\[\])+$/, "");
-            const isArray =
-              dataType !== d.definition.dataType || Boolean(d.definition.array);
-            // "timestamp with time zone" comes as TIMESTAMP with suffix WITH TIME ZONE
-            if (
-              d.definition.suffix?.join(" ").toUpperCase() === "WITH TIME ZONE"
-            ) {
-              if (dataType.toUpperCase() === "TIMESTAMP")
-                dataType = "TIMESTAMPTZ";
-              if (dataType.toUpperCase() === "TIME") dataType = "TIMETZ";
-            }
-
-            let type = types.find((t) =>
-              new RegExp(`^(${t.name}|"${t.name}")$`).test(dataType),
-            )?.name;
-            type ??= enums.find((t) =>
-              new RegExp(`^(${t.name}|"${t.name}")$`).test(dataType),
-            )?.name;
-
-            type ??= dbToTypes[diagramDb][dataType.toUpperCase()].type;
-            type ??= affinity[diagramDb][dataType.toUpperCase()];
-
-            field.type = type;
-            if (isArray && databases[diagramDb].hasArrays) field.isArray = true;
-
-            if (d.definition.expr && d.definition.expr.type === "expr_list") {
-              field.values = d.definition.expr.value.map((v) => v.value);
-            }
-            field.comment = d.comment ? d.comment.value.value : "";
-            field.unique = false;
-            if (d.unique) field.unique = true;
-            field.increment = false;
-            if (d.auto_increment) field.increment = true;
-            field.notNull = false;
-            if (d.nullable) field.notNull = true;
-            field.primary = false;
-            if (d.primary_key) field.primary = true;
-            field.default = "";
-            if (d.default_val) {
-              let defaultValue = "";
-              if (d.default_val.value.type === "function") {
-                defaultValue = d.default_val.value.name.name[0].value;
-                if (d.default_val.value.args) {
-                  defaultValue +=
-                    "(" +
-                    d.default_val.value.args.value
-                      .map((v) => {
-                        if (
-                          v.type === "single_quote_string" ||
-                          v.type === "double_quote_string"
-                        )
-                          return "'" + v.value + "'";
-                        return v.value;
-                      })
-                      .join(", ") +
-                    ")";
-                }
-              } else if (d.default_val.value.type === "null") {
-                defaultValue = "NULL";
-              } else if (d.default_val.value.type === "cast") {
-                defaultValue = d.default_val.value.expr.value;
-              } else if (d.default_val.value.type === "array") {
-                defaultValue = `ARRAY[${d.default_val.value.expr_list.value
-                  .map((v) => v.value ?? v.expr.value)
-                  .join(", ")}]`;
-              } else {
-                defaultValue = d.default_val.value.value.toString();
-              }
-              field.default = defaultValue;
-            }
-            if (d.definition["length"]) {
-              if (d.definition.scale) {
-                field.size = d.definition["length"] + "," + d.definition.scale;
-              } else {
-                field.size = d.definition["length"];
-              }
-            }
-            field.check = "";
-            if (d.check) {
-              field.check = buildSQLFromAST(d.check.definition[0], DB.POSTGRES);
-            }
-
-            table.fields.push(field);
+            addColumn(table, d);
           } else if (d.resource === "constraint") {
-            if (d.constraint_type === "primary key") {
-              d.definition.forEach((c) => {
-                table.fields.forEach((f) => {
-                  if (f.name === c.column.expr.value && !f.primary) {
-                    f.primary = true;
-                  }
-                });
-              });
-            } else if (d.constraint_type.toLowerCase() === "foreign key") {
-              const relationship = {};
-              const startTableId = table.id;
-              const startTableName = e.table[0].table;
-              const startFieldNames = d.definition.map(
-                (c) => c.column.expr.value,
-              );
-              const endTableName = d.reference_definition.table[0].table;
-              const endFieldNames = d.reference_definition.definition.map(
-                (c) => c.column.expr.value,
-              );
-              const startFieldName = startFieldNames[0];
-
-              const endTable = findReferencedTable(
-                tables,
-                table,
-                endTableName,
-                existingTables,
-              );
-              if (!endTable) return;
-
-              const fieldPairs = [];
-              for (let i = 0; i < startFieldNames.length; i++) {
-                const sf = table.fields.find(
-                  (f) => f.name === startFieldNames[i],
-                );
-                const ef = endTable.fields.find(
-                  (f) => f.name === endFieldNames[i],
-                );
-                if (!sf || !ef) break;
-                fieldPairs.push({ startFieldId: sf.id, endFieldId: ef.id });
-              }
-              if (fieldPairs.length !== startFieldNames.length) return;
-
-              const startField = table.fields.find(
-                (f) => f.name === startFieldName,
-              );
-
-              relationship.name = `fk_${startTableName}_${startFieldName}_${endTableName}`;
-              relationship.startTableId = startTableId;
-              relationship.endTableId = endTable.id;
-              relationship.fields = fieldPairs;
-              relationship.endFieldId = fieldPairs[0].endFieldId;
-              relationship.startFieldId = fieldPairs[0].startFieldId;
-              relationship.id = nanoid();
-
-              let updateConstraint = Constraint.NONE;
-              let deleteConstraint = Constraint.NONE;
-              d.reference_definition.on_action.forEach((c) => {
-                if (c.type === "on update") {
-                  updateConstraint = c.value.value;
-                  updateConstraint =
-                    updateConstraint[0].toUpperCase() +
-                    updateConstraint.substring(1);
-                } else if (c.type === "on delete") {
-                  deleteConstraint = c.value.value;
-                  deleteConstraint =
-                    deleteConstraint[0].toUpperCase() +
-                    deleteConstraint.substring(1);
-                }
-              });
-
-              relationship.updateConstraint = updateConstraint;
-              relationship.deleteConstraint = deleteConstraint;
-              if (startField.unique) {
-                relationship.cardinality = Cardinality.ONE_TO_ONE;
-              } else {
-                relationship.cardinality = Cardinality.MANY_TO_ONE;
-              }
-              relationships.push(relationship);
-            } else if (
-              d.constraint_type &&
-              d.constraint_type.toLowerCase().includes("unique")
-            ) {
-              const fields = d.definition.map(
-                (c) => c.column?.expr?.value ?? c.column,
-              );
-              const name =
-                d.constraint ||
-                d.index ||
-                `${table.name}_unique_${table.uniqueConstraints.length}`;
-              table.uniqueConstraints.push({ name, fields });
-              table.uniqueConstraints.forEach((u, j) => {
-                u.id = j;
-              });
-            }
-          }
-
-          if (d.reference_definition) {
-            const relationship = {};
-            const startTableName = table.name;
-            const startFieldName = field.name;
-            const endTableName = d.reference_definition.table[0].table;
-            const endFieldName =
-              d.reference_definition.definition[0].column.expr.value;
-            let updateConstraint = Constraint.NONE;
-            let deleteConstraint = Constraint.NONE;
-            d.reference_definition.on_action.forEach((c) => {
-              if (c.type === "on update") {
-                updateConstraint = c.value.value;
-                updateConstraint =
-                  updateConstraint[0].toUpperCase() +
-                  updateConstraint.substring(1);
-              } else if (c.type === "on delete") {
-                deleteConstraint = c.value.value;
-                deleteConstraint =
-                  deleteConstraint[0].toUpperCase() +
-                  deleteConstraint.substring(1);
-              }
-            });
-
-            const endTable = findReferencedTable(
-              tables,
-              table,
-              endTableName,
-              existingTables,
-            );
-            if (!endTable) return;
-
-            const endField = endTable.fields.find(
-              (f) => f.name === endFieldName,
-            );
-            if (!endField) return;
-
-            const startField = table.fields.find(
-              (f) => f.name === startFieldName,
-            );
-            if (!startField) return;
-
-            relationship.name = `fk_${startTableName}_${startFieldName}_${endTableName}`;
-            relationship.startTableId = table.id;
-            relationship.startFieldId = startField.id;
-            relationship.endTableId = endTable.id;
-            relationship.endFieldId = endField.id;
-            relationship.updateConstraint = updateConstraint;
-            relationship.deleteConstraint = deleteConstraint;
-            relationship.id = nanoid();
-
-            if (startField.unique) {
-              relationship.cardinality = Cardinality.ONE_TO_ONE;
-            } else {
-              relationship.cardinality = Cardinality.MANY_TO_ONE;
-            }
-
-            relationships.push(relationship);
+            addConstraint(table, d);
           }
         });
         tables.push(table);
@@ -288,12 +244,14 @@ export function fromPostgres(ast, diagramDb = DB.GENERIC, existingTables = []) {
         const index = {
           name: e.index,
           unique: e.index_type === "unique",
-          fields: e.index_columns.map((f) => f.column.expr.value),
+          fields: e.index_columns.map((f) =>
+            f.type === "column_ref" ? columnName(f) : undefined,
+          ),
         };
 
         const table = tables.find((t) => t.name === e.table.table);
 
-        if (table) {
+        if (table && index.fields.every(Boolean)) {
           table.indices.push(index);
           table.indices.forEach((i, j) => {
             i.id = j;
@@ -336,93 +294,19 @@ export function fromPostgres(ast, diagramDb = DB.GENERIC, existingTables = []) {
           types.push(type);
         }
       }
-    } else if (e.type === "alter") {
-      if (Array.isArray(e.expr)) {
-        e.expr.forEach((expr) => {
-          if (
-            expr.action === "add" &&
-            expr.create_definitions.constraint_type.toLowerCase() ===
-              "foreign key"
-          ) {
-            const relationship = {};
-            const startTableName = e.table[0].table;
-            const startFieldNames = expr.create_definitions.definition.map(
-              (c) => c.column.expr.value,
-            );
-            const endTableName =
-              expr.create_definitions.reference_definition.table[0].table;
-            const endFieldNames =
-              expr.create_definitions.reference_definition.definition.map(
-                (c) => c.column.expr.value,
-              );
-            const startFieldName = startFieldNames[0];
-            let updateConstraint = Constraint.NONE;
-            let deleteConstraint = Constraint.NONE;
-            expr.create_definitions.reference_definition.on_action.forEach(
-              (c) => {
-                if (c.type === "on update") {
-                  updateConstraint = c.value.value;
-                  updateConstraint =
-                    updateConstraint[0].toUpperCase() +
-                    updateConstraint.substring(1);
-                } else if (c.type === "on delete") {
-                  deleteConstraint = c.value.value;
-                  deleteConstraint =
-                    deleteConstraint[0].toUpperCase() +
-                    deleteConstraint.substring(1);
-                }
-              },
-            );
-
-            const startTable = tables.find((t) => t.name === startTableName);
-            if (!startTable) return;
-
-            const endTable = findReferencedTable(
-              tables,
-              null,
-              endTableName,
-              existingTables,
-            );
-            if (!endTable) return;
-
-            const fieldPairs = [];
-            for (let i = 0; i < startFieldNames.length; i++) {
-              const sf = startTable.fields.find(
-                (f) => f.name === startFieldNames[i],
-              );
-              const ef = endTable.fields.find(
-                (f) => f.name === endFieldNames[i],
-              );
-              if (!sf || !ef) break;
-              fieldPairs.push({ startFieldId: sf.id, endFieldId: ef.id });
-            }
-            if (fieldPairs.length !== startFieldNames.length) return;
-
-            const startField = startTable.fields.find(
-              (f) => f.name === startFieldName,
-            );
-
-            relationship.name = `fk_${startTableName}_${startFieldName}_${endTableName}`;
-            relationship.startTableId = startTable.id;
-            relationship.startFieldId = fieldPairs[0].startFieldId;
-            relationship.endTableId = endTable.id;
-            relationship.endFieldId = fieldPairs[0].endFieldId;
-            relationship.fields = fieldPairs;
-            relationship.updateConstraint = updateConstraint;
-            relationship.deleteConstraint = deleteConstraint;
-            relationship.cardinality = Cardinality.ONE_TO_ONE;
-            relationship.id = nanoid();
-
-            if (startField.unique) {
-              relationship.cardinality = Cardinality.ONE_TO_ONE;
-            } else {
-              relationship.cardinality = Cardinality.MANY_TO_ONE;
-            }
-
-            relationships.push(relationship);
+    } else if (e.type === "alter" && Array.isArray(e.expr)) {
+      const table = tables.find((t) => t.name === e.table?.[0]?.table);
+      if (!table) return;
+      e.expr.forEach((expr) => {
+        if (expr.action !== "add") return;
+        if (expr.resource === "column") {
+          if (!table.fields.some((f) => f.name === columnName(expr.column))) {
+            addColumn(table, expr);
           }
-        });
-      }
+        } else if (expr.create_definitions?.resource === "constraint") {
+          addConstraint(table, expr.create_definitions);
+        }
+      });
     } else if (e.type === "comment") {
       if (e.target.type === "table") {
         const table = tables.find((t) => t.name === e.target?.name?.table);
