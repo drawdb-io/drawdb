@@ -449,8 +449,8 @@ const vi = {
     import_db_tables_other: "{{count}} bảng",
     import_db_relationships_one: "{{count}} quan hệ",
     import_db_relationships_other: "{{count}} quan hệ",
-    import_db_views_one: "{{count}} view",
-    import_db_views_other: "{{count}} view",
+    import_db_views_one: "{{count}} khung nhìn",
+    import_db_views_other: "{{count}} khung nhìn",
     import_db_indexes_one: "{{count}} chỉ mục biểu thức hoặc chỉ mục một phần",
     import_db_indexes_other:
       "{{count}} chỉ mục biểu thức hoặc chỉ mục một phần",
