@@ -123,7 +123,9 @@ export function buildSQLFromAST(ast, db = DB.MYSQL) {
   } else if (ast.type === "column_ref") {
     return quoteColumn(ast.column, db);
   } else if (ast.type === "expr_list") {
-    return ast.value.map((v) => v.value).join(" AND ");
+    return ast.value
+      .map((v) => (v.type === "null" ? "NULL" : buildSQLFromAST(v, db)))
+      .join(" AND ");
   } else {
     return typeof ast.value === "string" ? "'" + ast.value + "'" : ast.value;
   }
