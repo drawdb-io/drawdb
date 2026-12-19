@@ -34,7 +34,7 @@ export function jsonToMermaid(obj) {
           return `\t\t${fieldType} ${field.name}`;
         })
         .join("\n");
-      return `\t${table.name} {\n${fields}\n\t}`;
+      return `\t"${table.name}" {\n${fields}\n\t}`;
     })
     .join("\n\n");
 
@@ -45,7 +45,7 @@ export function jsonToMermaid(obj) {
             (t) => t.id === r.startTableId,
           ).name;
           const endTable = obj.tables.find((t) => t.id === r.endTableId).name;
-          return `\t${startTable} ${getMermaidRelationship(r.cardinality)} ${endTable} : references`;
+          return `\t"${startTable}" ${getMermaidRelationship(r.cardinality)} "${endTable}" : references`;
         })
         .join("\n")
     : "";
