@@ -269,6 +269,7 @@ export function fromPostgres(ast, diagramDb = DB.GENERIC, existingTables = []) {
           const type = {
             name: e.name.name,
             fields: [],
+            comment: "",
           };
           e.create_definitions.forEach((d) => {
             const field = {};
