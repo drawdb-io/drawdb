@@ -50,6 +50,8 @@ export function fromMariaDB(ast, diagramDb = DB.GENERIC, existingTables = []) {
     if (d.unique) field.unique = true;
     field.increment = false;
     if (d.auto_increment) field.increment = true;
+    field.unsigned = false;
+    if (d.definition?.suffix?.includes("UNSIGNED")) field.unsigned = true;
     field.notNull = false;
     if (d.nullable?.type === "not null") field.notNull = true;
     field.primary = false;
