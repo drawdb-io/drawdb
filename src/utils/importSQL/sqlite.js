@@ -7,6 +7,7 @@ import {
   exprToSQL,
   findReferencedTable,
   referencedFieldNames,
+  stringValue,
   tableName,
 } from "./shared";
 
@@ -127,9 +128,9 @@ export function fromSQLite(ast, diagramDb = DB.GENERIC, existingTables = []) {
     field.type = type;
 
     if (d.definition?.expr && d.definition.expr.type === "expr_list") {
-      field.values = d.definition.expr.value.map((v) => v.value);
+      field.values = d.definition.expr.value.map((v) => stringValue(v));
     }
-    field.comment = d.comment ? d.comment.value.value : "";
+    field.comment = d.comment ? stringValue(d.comment.value) : "";
     field.unique = false;
     if (d.unique) field.unique = true;
     field.increment = false;
@@ -161,7 +162,7 @@ export function fromSQLite(ast, diagramDb = DB.GENERIC, existingTables = []) {
       } else if (d.default_val.value.type === "null") {
         defaultValue = "NULL";
       } else if (d.default_val.value.value !== undefined) {
-        defaultValue = d.default_val.value.value.toString();
+        defaultValue = stringValue(d.default_val.value).toString();
       } else {
         defaultValue = exprToSQL(d.default_val.value, DB.SQLITE);
       }
