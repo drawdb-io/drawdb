@@ -20,10 +20,11 @@ function parseDefaultDbml(field, database, enumNames) {
     typeof field.default === "string" &&
     enumNames.has(String(field.type ?? "").toUpperCase());
 
-  if (
-    isKeyword(field.default) ||
-    (!isEnum && !dbToTypes[database][field.type]?.hasQuotes)
-  ) {
+  if (isEnum && field.default.toUpperCase() !== "NULL") {
+    return `'${escapeQuotes(field.default)}'`;
+  }
+
+  if (isKeyword(field.default) || !dbToTypes[database][field.type]?.hasQuotes) {
     return field.default;
   }
 
