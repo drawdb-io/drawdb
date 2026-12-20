@@ -428,6 +428,13 @@ export default function Canvas() {
 
     if (!e.isPrimary) return;
 
+    if (panning.isPanning && e.buttons === 0) {
+      // The pointerup was lost (e.g. to a native menu); don't keep panning.
+      setPanning((old) => ({ ...old, isPanning: false }));
+      pointer.setStyle("default");
+      return;
+    }
+
     if (panning.isPanning) {
       setTransform((prev) => ({
         ...prev,
@@ -948,7 +955,8 @@ export default function Canvas() {
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
           onContextMenu={(e) => {
-            if (rightClickPanned.current) {
+            // macOS and Linux fire contextmenu on press, before any pan starts.
+            if (rightClickPanned.current || panning.isPanning) {
               e.preventDefault();
               rightClickPanned.current = false;
             }
