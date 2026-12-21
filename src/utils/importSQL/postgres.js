@@ -13,7 +13,7 @@ import {
 
 const affinity = {
   [DB.POSTGRES]: new Proxy(
-    { INT: "INTEGER" },
+    { INT: "INTEGER", "CHARACTER VARYING": "VARCHAR" },
     { get: (target, prop) => (prop in target ? target[prop] : "BLOB") },
   ),
   [DB.GENERIC]: new Proxy(
