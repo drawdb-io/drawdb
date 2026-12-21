@@ -1,7 +1,7 @@
 import { nanoid } from "nanoid";
 import { Cardinality, Constraint, DB } from "../../data/constants";
 import { dbToTypes } from "../../data/datatypes";
-import { findReferencedTable } from "./shared";
+import { findReferencedTable, referencedFieldNames } from "./shared";
 
 const affinity = {
   [DB.ORACLESQL]: new Proxy(
@@ -42,6 +42,7 @@ export function fromOracleSQL(
         table.indices = [];
         table.uniqueConstraints = [];
         table.id = nanoid();
+        const foreignKeys = [];
         e.table.relational_properties.forEach((d) => {
           if (d.resource === "column") {
             const field = {};
@@ -69,10 +70,21 @@ export function fromOracleSQL(
             field.primary = false;
 
             for (const c of d.constraints) {
-              if (c.constraint.primary_key === "primary key")
+              if (c.constraint?.primary_key === "primary key")
                 field.primary = true;
-              if (c.constraint.not_null === "not null") field.notNull = true;
-              if (c.constraint.unique === "unique") field.unique = true;
+              if (c.constraint?.not_null === "not null") field.notNull = true;
+              if (c.constraint?.unique === "unique") field.unique = true;
+
+              const reference =
+                c.reference ??
+                (c.constraint?.type === "reference" ? c.constraint : undefined);
+              if (reference) {
+                foreignKeys.push({
+                  name: c.name,
+                  columns: [d.name],
+                  reference,
+                });
+              }
             }
 
             if (d.identity) {
@@ -102,65 +114,73 @@ export function fromOracleSQL(
               return;
             }
 
-            if (!d.constraint?.reference) return;
-
-            const relationship = {};
-            const startFieldNames = d.constraint.columns;
-            const endFieldNames = d.constraint.reference.columns;
-            const startFieldName = startFieldNames[0];
-            const endTableName = d.constraint.reference.object.name;
-
-            const endTable = findReferencedTable(
-              tables,
-              table,
-              endTableName,
-              existingTables,
-            );
-            if (!endTable) return;
-
-            const fieldPairs = [];
-            for (let i = 0; i < startFieldNames.length; i++) {
-              const sf = table.fields.find(
-                (f) => f.name === startFieldNames[i],
-              );
-              const ef = endTable.fields.find(
-                (f) => f.name === endFieldNames[i],
-              );
-              if (!sf || !ef) break;
-              fieldPairs.push({ startFieldId: sf.id, endFieldId: ef.id });
+            if (d.constraint?.reference) {
+              foreignKeys.push({
+                name: d.name,
+                columns: d.constraint.columns,
+                reference: d.constraint.reference,
+              });
             }
-            if (fieldPairs.length !== startFieldNames.length) return;
-
-            const startField = table.fields.find(
-              (f) => f.name === startFieldName,
-            );
-
-            relationship.id = nanoid();
-            relationship.startTableId = table.id;
-            relationship.startFieldId = fieldPairs[0].startFieldId;
-            relationship.endTableId = endTable.id;
-            relationship.endFieldId = fieldPairs[0].endFieldId;
-            relationship.fields = fieldPairs;
-            relationship.updateConstraint = Constraint.NONE;
-            relationship.name =
-              d.name && Boolean(d.name.trim())
-                ? d.name
-                : `fk_${table.name}_${startFieldName}_${endTableName}`;
-            relationship.deleteConstraint =
-              d.constraint.reference.on_delete &&
-              Boolean(d.constraint.reference.on_delete.trim())
-                ? d.constraint.reference.on_delete[0].toUpperCase() +
-                  d.constraint.reference.on_delete.substring(1)
-                : Constraint.NONE;
-
-            if (startField.unique) {
-              relationship.cardinality = Cardinality.ONE_TO_ONE;
-            } else {
-              relationship.cardinality = Cardinality.MANY_TO_ONE;
-            }
-
-            relationships.push(relationship);
           }
+        });
+        // Resolve self-references only after all of the table's fields exist.
+        foreignKeys.forEach(({ name, columns, reference }) => {
+          const relationship = {};
+          const startFieldNames = columns;
+          const startFieldName = startFieldNames[0];
+          const endTableName = reference.object.name;
+
+          const endTable = findReferencedTable(
+            tables,
+            table,
+            endTableName,
+            existingTables,
+          );
+          if (!endTable) return;
+          const endFieldNames = referencedFieldNames(
+            reference.columns,
+            endTable,
+            (column) => column,
+          );
+          if (endFieldNames.length !== startFieldNames.length) return;
+
+          const fieldPairs = [];
+          for (let i = 0; i < startFieldNames.length; i++) {
+            const sf = table.fields.find((f) => f.name === startFieldNames[i]);
+            const ef = endTable.fields.find((f) => f.name === endFieldNames[i]);
+            if (!sf || !ef) break;
+            fieldPairs.push({ startFieldId: sf.id, endFieldId: ef.id });
+          }
+          if (fieldPairs.length !== startFieldNames.length) return;
+
+          const startField = table.fields.find(
+            (f) => f.name === startFieldName,
+          );
+
+          relationship.id = nanoid();
+          relationship.startTableId = table.id;
+          relationship.startFieldId = fieldPairs[0].startFieldId;
+          relationship.endTableId = endTable.id;
+          relationship.endFieldId = fieldPairs[0].endFieldId;
+          relationship.fields = fieldPairs;
+          relationship.updateConstraint = Constraint.NONE;
+          relationship.name =
+            name && Boolean(name.trim())
+              ? name
+              : `fk_${table.name}_${startFieldName}_${endTableName}`;
+          relationship.deleteConstraint =
+            reference.on_delete && Boolean(reference.on_delete.trim())
+              ? reference.on_delete[0].toUpperCase() +
+                reference.on_delete.substring(1)
+              : Constraint.NONE;
+
+          if (startField.unique) {
+            relationship.cardinality = Cardinality.ONE_TO_ONE;
+          } else {
+            relationship.cardinality = Cardinality.MANY_TO_ONE;
+          }
+
+          relationships.push(relationship);
         });
         tables.push(table);
       }
