@@ -5,7 +5,7 @@ const IDENT_SAFE_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 export function quoteIdentifier(name) {
   const value = String(name ?? "");
   if (IDENT_SAFE_RE.test(value)) return value;
-  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n")}"`;
 }
 
 export function isInlineEnumType(type) {
