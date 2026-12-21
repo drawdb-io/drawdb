@@ -9,7 +9,8 @@ col AS (
     CASE WHEN instr(c.type, '(') > 0
       THEN replace(substr(c.type, instr(c.type, '(') + 1, instr(c.type, ')') - instr(c.type, '(') - 1), ' ', '')
       ELSE '' END AS size
-  FROM tbl t, pragma_table_info(t.name) c
+  FROM tbl t, pragma_table_xinfo(t.name) c
+  WHERE c.hidden <> 1
 ),
 idx AS (
   SELECT t.name AS tname, il."unique" AS uq, il.origin, il.partial,
