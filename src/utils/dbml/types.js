@@ -8,6 +8,13 @@ export function quoteIdentifier(name) {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
+// Keywords DBML accepts as they are. Any other keyword has to be an expression.
+const DBML_LITERALS = ["NULL", "TRUE", "FALSE"];
+
+export function isDbmlLiteral(value) {
+  return DBML_LITERALS.includes(String(value).toUpperCase());
+}
+
 export function isInlineEnumType(type) {
   return type === "ENUM" || type === "SET";
 }
