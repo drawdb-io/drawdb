@@ -28,10 +28,13 @@ export function parseDefault(field, database = DB.GENERIC) {
     return field.default;
   }
 
-  return `'${escapeQuotes(field.default)}'`;
+  return `'${escapeQuotes(field.default, database)}'`;
 }
 
-export function escapeQuotes(str) {
+export function escapeQuotes(str, database = DB.GENERIC) {
+  if (database === DB.MYSQL || database === DB.MARIADB) {
+    str = str.replace(/\\/g, "\\\\");
+  }
   return str.replace(/[']/g, "'$&");
 }
 
