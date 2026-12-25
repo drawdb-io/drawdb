@@ -198,6 +198,16 @@ export function fromMSSQL(ast, diagramDb = DB.GENERIC, existingTables = []) {
     }
   };
 
+  const addColumn = (table, d) => {
+    table.fields.push(parseColumn(d));
+    if (d.reference_definition) {
+      addForeignKey(table, {
+        definition: [d.column],
+        reference_definition: d.reference_definition,
+      });
+    }
+  };
+
   const addIndex = (table, d) => {
     if (d.keyword !== "key" && d.keyword !== "index") return;
     table.indices.push({
@@ -211,7 +221,7 @@ export function fromMSSQL(ast, diagramDb = DB.GENERIC, existingTables = []) {
   const alterTable = (table, expr) => {
     if (expr.resource === "column" && expr.action === "add") {
       if (!table.fields.some((f) => f.name === expr.column.column)) {
-        table.fields.push(parseColumn(expr));
+        addColumn(table, expr);
       }
     } else if (
       expr.resource === "column" &&
@@ -254,7 +264,7 @@ export function fromMSSQL(ast, diagramDb = DB.GENERIC, existingTables = []) {
         table.id = nanoid();
         e.create_definitions?.forEach((d) => {
           if (d.resource === "column") {
-            table.fields.push(parseColumn(d));
+            addColumn(table, d);
           } else if (d.resource === "constraint") {
             addConstraint(table, d);
           } else if (d.resource === "index") {
