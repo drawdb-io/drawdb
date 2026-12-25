@@ -257,7 +257,7 @@ export default function TypeField({ data, tid, fid }) {
                     placeholder={t("set_precision")}
                     readonly={layout.readOnly}
                     validateStatus={
-                      /^\(\d+,\s*\d+\)$|^$/.test(data.size)
+                      !data.size || /^\d+,\s*\d+$|^$/.test(data.size)
                         ? "default"
                         : "error"
                     }
