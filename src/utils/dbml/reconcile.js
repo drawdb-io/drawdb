@@ -64,7 +64,10 @@ function resolveType(parsed, base) {
   if (isInlineEnumType(parsed.type) && isInlineEnumType(base.type)) {
     return base.type;
   }
-  return parsed.type;
+  // The DBML parser uppercases type names, enum names keep their own case.
+  const sameType =
+    String(base.type).toUpperCase() === String(parsed.type).toUpperCase();
+  return sameType ? base.type : parsed.type;
 }
 
 function resolveDefault(parsed, base) {

@@ -1,8 +1,7 @@
 import { Cardinality, Constraint } from "../../data/constants";
-import { dbToTypes } from "../../data/datatypes";
 import i18n from "../../i18n/i18n";
-import { escapeQuotes } from "../exportSQL/shared";
-import { isFunction, isKeyword, getRelationshipFields } from "../utils";
+import { escapeQuotes, parseDefault } from "../exportSQL/shared";
+import { getRelationshipFields } from "../utils";
 import {
   dbmlFieldSize,
   dbmlTypeName,
@@ -11,16 +10,16 @@ import {
   quoteIdentifier,
 } from "../dbml/types";
 
+// The only defaults that DBML accepts without quotes or backticks.
+const BARE_DEFAULT_RE = /^([+-]?\d+(\.\d+)?|true|false|null)$/i;
+
 function parseDefaultDbml(field, database) {
-  if (isFunction(field.default)) {
-    return `\`${field.default}\``;
-  }
+  const value = parseDefault(field, database);
+  const isQuoted = value !== field.default;
 
-  if (isKeyword(field.default) || !dbToTypes[database][field.type]?.hasQuotes) {
-    return field.default;
-  }
+  if (isQuoted || BARE_DEFAULT_RE.test(value)) return value;
 
-  return `'${escapeQuotes(field.default)}'`;
+  return `\`${value}\``;
 }
 
 function columnDefault(field, database) {
