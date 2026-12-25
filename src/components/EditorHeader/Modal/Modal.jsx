@@ -337,7 +337,7 @@ export default function Modal({
         Toast.success({
           content: [
             t("import_db_summary", {
-              tables: t("import_db_tables", { count: tables.length }),
+              tables: t("import_db_tables", { count: imported.tables.length }),
               relationships: t("import_db_relationships", {
                 count: imported.relationships.length,
               }),
