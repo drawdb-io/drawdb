@@ -334,6 +334,7 @@ export default function ControlPanel({
         const table = tables.find((t) => t.id === a.tid);
         if (a.component === "field") {
           updateField(a.tid, a.fid, a.undo);
+          if (a.tableUndo) updateTable(a.tid, a.tableUndo);
         } else if (a.component === "field_delete") {
           setRelationships((prev) => {
             let temp = [...prev];
@@ -549,6 +550,7 @@ export default function ControlPanel({
         const table = tables.find((t) => t.id === a.tid);
         if (a.component === "field") {
           updateField(a.tid, a.fid, a.redo);
+          if (a.tableRedo) updateTable(a.tid, a.tableRedo);
         } else if (a.component === "field_delete") {
           deleteField(a.data.field, a.tid, false);
         } else if (a.component === "field_add") {
