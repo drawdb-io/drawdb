@@ -80,12 +80,6 @@ export function getTypeString(
     if (field.type === "BIGINT" && field.increment) {
       return "bigserial";
     }
-    if (field.type === "ENUM") {
-      return `${field.name}_t`;
-    }
-    if (field.type === "SET") {
-      return `${field.name}_t[]`;
-    }
     if (field.type === "TIMESTAMP") {
       return "TIMESTAMPTZ";
     }
@@ -256,22 +250,35 @@ function tablesToMySQL(obj) {
     .join("\n")}`;
 }
 
+// Enum types share one namespace, so their names include the table or type
+function postgresEnumName(parent, field) {
+  return `"${parent.name}_${field.name}_t"`;
+}
+
+function postgresEnumStatements(parent) {
+  return parent.fields
+    .filter((f) => f.type === "ENUM" || f.type === "SET")
+    .map(
+      (f) =>
+        `CREATE TYPE ${postgresEnumName(parent, f)} AS ENUM (${f.values
+          .map((v) => `'${escapeQuotes(String(v))}'`)
+          .join(", ")});`,
+    )
+    .join("\n");
+}
+
+function postgresType(parent, field, database) {
+  if (field.type === "ENUM") return postgresEnumName(parent, field);
+  if (field.type === "SET") return `${postgresEnumName(parent, field)}[]`;
+  return getTypeString(field, database, DB.POSTGRES);
+}
+
 function tablesToPostgreSQL(obj) {
   const typeStatements = obj.types
     .map((type) => {
-      const enumStatements = type.fields
-        .filter((f) => f.type === "ENUM" || f.type === "SET")
-        .map(
-          (f) =>
-            `CREATE TYPE "${f.name}_t" AS ENUM (${f.values
-              .map((v) => `'${v}'`)
-              .join(", ")});`,
-        )
-        .join("\n");
+      const enumStatements = postgresEnumStatements(type);
       const compositeStatement = `CREATE TYPE ${type.name} AS (\n${type.fields
-        .map(
-          (f) => `\t${f.name} ${getTypeString(f, obj.database, DB.POSTGRES)}`,
-        )
+        .map((f) => `\t${f.name} ${postgresType(type, f, obj.database)}`)
         .join(",\n")}\n);`;
       if (enumStatements) {
         return `${enumStatements}\n${
@@ -288,21 +295,13 @@ function tablesToPostgreSQL(obj) {
 
   const tableStatements = obj.tables
     .map((table) => {
-      const fieldEnumStatements = table.fields
-        .filter((f) => f.type === "ENUM" || f.type === "SET")
-        .map(
-          (f) =>
-            `CREATE TYPE "${f.name}_t" AS ENUM (${f.values
-              .map((v) => `'${v}'`)
-              .join(", ")});`,
-        )
-        .join("\n");
+      const fieldEnumStatements = postgresEnumStatements(table);
       const createStatement = `CREATE TABLE IF NOT EXISTS "${table.name}" (\n${table.fields
         .map(
           (field) =>
             `${field.comment === "" ? "" : `\t-- ${field.comment}\n`}\t"${
               field.name
-            }" ${getTypeString(field, obj.database, DB.POSTGRES)}${
+            }" ${postgresType(table, field, obj.database)}${
               field.notNull ? " NOT NULL" : ""
             }${field.unique ? " UNIQUE" : ""}${
               field.default !== "" ? ` DEFAULT ${parseDefault(field)}` : ""
@@ -323,11 +322,11 @@ function tablesToPostgreSQL(obj) {
       }${uniqueConstraintClause(table, (s) => `"${s}"`)}\n);`;
       const commentStatements = [
         table.comment != ""
-          ? `COMMENT ON TABLE ${table.name} IS '${escapeQuotes(table.comment)}';`
+          ? `COMMENT ON TABLE "${table.name}" IS '${escapeQuotes(table.comment)}';`
           : "",
         ...table.fields.map((field) =>
           field.comment.trim() !== ""
-            ? `COMMENT ON COLUMN ${table.name}.${field.name} IS '${escapeQuotes(field.comment)}';`
+            ? `COMMENT ON COLUMN "${table.name}"."${field.name}" IS '${escapeQuotes(field.comment)}';`
             : "",
         ),
       ]
