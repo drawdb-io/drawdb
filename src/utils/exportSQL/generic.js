@@ -3,6 +3,7 @@ import { appendViews } from "../views";
 import { dbToTypes, defaultTypes } from "../../data/datatypes";
 import {
   escapeQuotes,
+  exportFieldComment,
   getInlineFK,
   parseDefault,
   uniqueConstraintClause,
@@ -300,7 +301,7 @@ function tablesToPostgreSQL(obj) {
       const createStatement = `CREATE TABLE IF NOT EXISTS "${table.name}" (\n${table.fields
         .map(
           (field) =>
-            `${field.comment === "" ? "" : `\t-- ${field.comment}\n`}\t"${
+            `${exportFieldComment(field.comment)}\t"${
               field.name
             }" ${getTypeString(field, obj.database, DB.POSTGRES)}${
               field.notNull ? " NOT NULL" : ""
@@ -422,7 +423,7 @@ function tablesToSQLite(obj) {
       }CREATE TABLE IF NOT EXISTS "${table.name}" (\n${table.fields
         .map(
           (field) =>
-            `${field.comment === "" ? "" : `\t-- ${field.comment}\n`}\t"${
+            `${exportFieldComment(field.comment)}\t"${
               field.name
             }" ${getSQLiteType(field)}${field.notNull ? " NOT NULL" : ""}${
               field.unique ? " UNIQUE" : ""
@@ -543,7 +544,7 @@ function tablesToSQLServer(obj) {
         }CREATE TABLE [${table.name}] (\n${table.fields
           .map(
             (field) =>
-              `${field.comment === "" ? "" : `\t-- ${field.comment}\n`}\t[${
+              `${exportFieldComment(field.comment)}\t[${
                 field.name
               }] ${getTypeString(field, obj.database, DB.MSSQL)}${
                 field.notNull ? " NOT NULL" : ""
@@ -622,7 +623,7 @@ function tablesToOracleSQL(obj) {
         }CREATE TABLE "${table.name}" (\n${table.fields
           .map(
             (field) =>
-              `${field.comment === "" ? "" : `  -- ${field.comment}\n`}  "${
+              `${exportFieldComment(field.comment, "  ")}  "${
                 field.name
               }" ${getTypeString(field, obj.database, DB.ORACLESQL)}${
                 field.notNull ? " NOT NULL" : ""

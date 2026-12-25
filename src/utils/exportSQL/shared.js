@@ -35,14 +35,14 @@ export function escapeQuotes(str) {
   return str.replace(/[']/g, "'$&");
 }
 
-export function exportFieldComment(comment) {
+export function exportFieldComment(comment, indent = "\t") {
   if (comment === "") {
     return "";
   }
 
   return comment
     .split("\n")
-    .map((commentLine) => `\t-- ${commentLine}\n`)
+    .map((commentLine) => `${indent}-- ${commentLine}\n`)
     .join("");
 }
 
