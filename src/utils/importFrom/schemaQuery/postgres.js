@@ -24,6 +24,7 @@ col AS (
   LEFT JOIN pg_type el ON el.oid = ty.typelem AND ty.typcategory = 'A'
   LEFT JOIN pg_namespace eln ON eln.oid = el.typnamespace
   LEFT JOIN pg_attrdef d ON d.adrelid = t.oid AND d.adnum = a.attnum
+    AND COALESCE(to_jsonb(a) ->> 'attgenerated', '') = ''
 ),
 idx AS (
   SELECT i.indrelid AS relid, ic.relname AS name, i.indisunique, i.indisprimary,
