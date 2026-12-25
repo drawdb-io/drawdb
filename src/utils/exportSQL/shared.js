@@ -31,6 +31,15 @@ export function parseDefault(field, database = DB.GENERIC) {
   return `'${escapeQuotes(field.default)}'`;
 }
 
+// Accepts "10,2" and the "(10,2)" the type editor used to ask for.
+export function typeFieldSize(field, database) {
+  const typeInfo = dbToTypes[database]?.[field.type];
+  if (!typeInfo?.isSized && !typeInfo?.hasPrecision) return "";
+
+  const size = String(field.size ?? "").replace(/^\(|\)$/g, "");
+  return size ? `(${size})` : "";
+}
+
 export function escapeQuotes(str) {
   return str.replace(/[']/g, "'$&");
 }
