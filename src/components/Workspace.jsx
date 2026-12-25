@@ -114,7 +114,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
   };
 
   // Memoize the payload for cloud save to avoid unnecessary recalculations
-  const cloudPayload = useMemo(
+  const buildCloudPayload = useMemo(
     () => (targetId) => ({
       diagramId: targetId,
       database,
@@ -163,7 +163,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
         ? (pendingNewIdRef.current ??= uuidv4())
         : loadedDiagramId;
       try {
-        await extensions.cloudSave(cloudPayload(targetId), { isNew });
+        await extensions.cloudSave(buildCloudPayload(targetId), { isNew });
         if (isNew) {
           pendingNewIdRef.current = null;
           navigate(`/editor/diagrams/${targetId}`, { replace: true });
@@ -263,7 +263,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
       if (saved === "missing") {
         setSaveState(State.ERROR);
         Toast.error({
-          content: t("Diagram not found."),
+          content: t("diagram_not_found"),
           id: "diagram-not-found",
         });
         return;
@@ -272,9 +272,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
       if (!saved) {
         setSaveState(State.ERROR);
         Toast.warning({
-          content: t(
-            "This diagram was changed in another tab. Reload it before saving.",
-          ),
+          content: t("diagram_changed_in_another_tab"),
           id: "diagram-changed-in-another-tab",
         });
         return;
@@ -285,7 +283,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
   }, [
     cloudOnly,
     diagramSource,
-    cloudPayload,
+    buildCloudPayload,
     extensions,
     searchParams,
     setSearchParams,
@@ -317,7 +315,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
     setSaveState(State.SAVING);
     const cloudId = uuidv4();
     try {
-      await extensions.cloudSave(cloudPayload(cloudId), { isNew: true });
+      await extensions.cloudSave(buildCloudPayload(cloudId), { isNew: true });
       await db.diagrams.where("diagramId").equals(loadedDiagramId).delete();
       setSaveState(State.SAVED);
       setLastSaved(new Date().toLocaleString());
@@ -329,7 +327,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
   }, [
     extensions,
     loadedDiagramId,
-    cloudPayload,
+    buildCloudPayload,
     setSaveState,
     setLastSaved,
     navigate,
