@@ -11,9 +11,17 @@ import {
   quoteIdentifier,
 } from "../dbml/types";
 
-function parseDefaultDbml(field, database) {
+function parseDefaultDbml(field, database, enumNames) {
   if (isFunction(field.default)) {
     return `\`${field.default}\``;
+  }
+
+  const isEnum =
+    typeof field.default === "string" &&
+    enumNames.has(String(field.type ?? "").toUpperCase());
+
+  if (isEnum && field.default.toUpperCase() !== "NULL") {
+    return `'${escapeQuotes(field.default)}'`;
   }
 
   if (isKeyword(field.default) || !dbToTypes[database][field.type]?.hasQuotes) {
@@ -23,7 +31,7 @@ function parseDefaultDbml(field, database) {
   return `'${escapeQuotes(field.default)}'`;
 }
 
-function columnDefault(field, database) {
+function columnDefault(field, database, enumNames) {
   if (!field.default) {
     return "";
   }
@@ -32,16 +40,16 @@ function columnDefault(field, database) {
     return "";
   }
 
-  return `default: ${parseDefaultDbml(field, database)}`;
+  return `default: ${parseDefaultDbml(field, database, enumNames)}`;
 }
 
-function columnSettings(field, database) {
+function columnSettings(field, database, enumNames) {
   const constraints = [
     field.primary && "pk",
     field.increment && "increment",
     field.notNull && "not null",
     field.unique && "unique",
-    columnDefault(field, database),
+    columnDefault(field, database, enumNames),
     columnComment(field),
   ].filter(Boolean);
 
@@ -147,7 +155,7 @@ function tableBlock(table, database, enumNames) {
       (field) =>
         `\t${quoteIdentifier(field.name)} ${quoteIdentifier(
           dbmlTypeName(field, enumNames),
-        )}${dbmlFieldSize(field, database)}${columnSettings(field, database)}`,
+        )}${dbmlFieldSize(field, database)}${columnSettings(field, database, enumNames)}`,
     )
     .join("\n");
   const comment =
