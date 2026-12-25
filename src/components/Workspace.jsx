@@ -113,8 +113,9 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
     if (w > SIDEPANEL_MIN_WIDTH) setWidth(w);
   };
 
-  const buildCloudPayload = useCallback(
-    (targetId) => ({
+  // Memoize the payload for cloud save to avoid unnecessary recalculations
+  const cloudPayload = useMemo(
+    () => (targetId) => ({
       diagramId: targetId,
       database,
       name: title,
@@ -141,12 +142,14 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
       areas,
       views,
       sqlHeader,
-      transform,
+      transform.pan,
+      transform.zoom,
       enums,
       types,
     ],
   );
 
+  // Only include necessary dependencies for save
   const save = useCallback(async () => {
     if (searchParams.has("shareId")) {
       searchParams.delete("shareId");
@@ -160,7 +163,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
         ? (pendingNewIdRef.current ??= uuidv4())
         : loadedDiagramId;
       try {
-        await extensions.cloudSave(buildCloudPayload(targetId), { isNew });
+        await extensions.cloudSave(cloudPayload(targetId), { isNew });
         if (isNew) {
           pendingNewIdRef.current = null;
           navigate(`/editor/diagrams/${targetId}`, { replace: true });
@@ -204,6 +207,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
         .then(() => {
           navigate(`/editor/diagrams/${diagramId}`, { replace: true });
           loadedLastModifiedRef.current = lastModified;
+          setSaveState(State.SAVED);
           setLastSaved(new Date().toLocaleString());
         });
     } else {
@@ -213,7 +217,9 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
           .equals(loadedDiagramId)
           .first();
 
-        if (!existingDiagram) return false;
+        if (!existingDiagram) {
+          return "missing";
+        }
 
         const loadedTimestamp = loadedLastModifiedRef.current;
         const currentTimestamp = existingDiagram.lastModified;
@@ -254,43 +260,56 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
         return true;
       });
 
-      if (!saved) {
-        setSaveState(State.NONE);
-        Toast.warning(
-          "This diagram was changed in another tab. Reload it before saving.",
-        );
+      if (saved === "missing") {
+        setSaveState(State.ERROR);
+        Toast.error({
+          content: t("Diagram not found."),
+          id: "diagram-not-found",
+        });
         return;
       }
 
+      if (!saved) {
+        setSaveState(State.ERROR);
+        Toast.warning({
+          content: t(
+            "This diagram was changed in another tab. Reload it before saving.",
+          ),
+          id: "diagram-changed-in-another-tab",
+        });
+        return;
+      }
       setSaveState(State.SAVED);
       setLastSaved(new Date().toLocaleString());
     }
   }, [
     cloudOnly,
     diagramSource,
-    buildCloudPayload,
+    cloudPayload,
     extensions,
     searchParams,
     setSearchParams,
+    isTemplate,
+    isDiagram,
+    loadedDiagramId,
+    navigate,
+    setSaveState,
+    setLastSaved,
+    database,
+    title,
+    gistId,
     tables,
     relationships,
     notes,
     areas,
     views,
     sqlHeader,
-    types,
-    title,
-    transform,
-    setSaveState,
-    setLastSaved,
-    database,
+    transform.pan,
+    transform.zoom,
     enums,
-    gistId,
+    types,
     loadedFromGistId,
-    isDiagram,
-    isTemplate,
-    loadedDiagramId,
-    navigate,
+    t,
   ]);
 
   const moveToCloud = useCallback(async () => {
@@ -298,7 +317,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
     setSaveState(State.SAVING);
     const cloudId = uuidv4();
     try {
-      await extensions.cloudSave(buildCloudPayload(cloudId), { isNew: true });
+      await extensions.cloudSave(cloudPayload(cloudId), { isNew: true });
       await db.diagrams.where("diagramId").equals(loadedDiagramId).delete();
       setSaveState(State.SAVED);
       setLastSaved(new Date().toLocaleString());
@@ -310,7 +329,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
   }, [
     extensions,
     loadedDiagramId,
-    buildCloudPayload,
+    cloudPayload,
     setSaveState,
     setLastSaved,
     navigate,
@@ -478,6 +497,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
       const existingDiagram = await db.diagrams.get({
         loadedFromGistId: shareId,
       });
+      loadedLastModifiedRef.current = existingDiagram?.lastModified ?? null;
       await loadFromGist(shareId, existingDiagram?.diagramId || null);
       return;
     }
