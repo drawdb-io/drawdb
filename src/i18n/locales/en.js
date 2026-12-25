@@ -456,6 +456,9 @@ const en = {
     no_diagrams_match_filters: "No diagrams match your filters.",
     failed_to_load_short: "Failed to load",
     invalid_dbml: "Invalid DBML",
+    diagram_not_found: "Diagram not found.",
+    diagram_changed_in_another_tab:
+      "This diagram was changed in another tab. Reload it before saving.",
   },
 };
 

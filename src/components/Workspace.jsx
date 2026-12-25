@@ -31,7 +31,7 @@ import {
 } from "../hooks";
 import FloatingControls from "./FloatingControls";
 import StartModal from "./StartModal";
-import { Button, Modal } from "@douyinfe/semi-ui";
+import { Button, Modal, Toast } from "@douyinfe/semi-ui";
 import { IconAlertTriangle } from "@douyinfe/semi-icons";
 import { useTranslation } from "react-i18next";
 import { databases } from "../data/databases";
@@ -72,6 +72,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
     useState(readDismissedBanners);
   const pendingNewIdRef = useRef(null);
   const loadedIdRef = useRef(null);
+  const loadedLastModifiedRef = useRef(null);
   const { layout, setLayout } = useLayout();
   const { settings } = useSettings();
   const { types, setTypes } = useTypes();
@@ -112,8 +113,9 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
     if (w > SIDEPANEL_MIN_WIDTH) setWidth(w);
   };
 
-  const buildCloudPayload = useCallback(
-    (targetId) => ({
+  // Memoize the payload for cloud save to avoid unnecessary recalculations
+  const buildCloudPayload = useMemo(
+    () => (targetId) => ({
       diagramId: targetId,
       database,
       name: title,
@@ -140,12 +142,14 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
       areas,
       views,
       sqlHeader,
-      transform,
+      transform.pan,
+      transform.zoom,
       enums,
       types,
     ],
   );
 
+  // Only include necessary dependencies for save
   const save = useCallback(async () => {
     if (searchParams.has("shareId")) {
       searchParams.delete("shareId");
@@ -180,13 +184,14 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
 
     if (isTemplate || (!loadedDiagramId && !isTemplate && !isDiagram)) {
       const diagramId = uuidv4();
+      const lastModified = new Date();
       await db.diagrams
         .add({
           diagramId,
           database: database,
           name: title,
           gistId: gistId ?? "",
-          lastModified: new Date(),
+          lastModified: lastModified,
           tables: tables,
           references: relationships,
           notes: notes,
@@ -201,34 +206,79 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
         })
         .then(() => {
           navigate(`/editor/diagrams/${diagramId}`, { replace: true });
+          loadedLastModifiedRef.current = lastModified;
           setSaveState(State.SAVED);
           setLastSaved(new Date().toLocaleString());
         });
     } else {
-      await db.diagrams
-        .where("diagramId")
-        .equals(loadedDiagramId)
-        .modify({
-          database: database,
-          name: title,
-          lastModified: new Date(),
-          tables: tables,
-          references: relationships,
-          notes: notes,
-          areas: areas,
-          views: views,
-          sqlHeader: sqlHeader,
-          gistId: gistId ?? "",
-          pan: transform.pan,
-          zoom: transform.zoom,
-          loadedFromGistId: loadedFromGistId,
-          ...(databases[database].hasEnums && { enums: enums }),
-          ...(databases[database].hasTypes && { types: types }),
-        })
-        .then(() => {
-          setSaveState(State.SAVED);
-          setLastSaved(new Date().toLocaleString());
+      const saved = await db.transaction("rw", db.diagrams, async () => {
+        const existingDiagram = await db.diagrams
+          .where("diagramId")
+          .equals(loadedDiagramId)
+          .first();
+
+        if (!existingDiagram) {
+          return "missing";
+        }
+
+        const loadedTimestamp = loadedLastModifiedRef.current;
+        const currentTimestamp = existingDiagram.lastModified;
+
+        if (
+          loadedTimestamp == null ||
+          currentTimestamp == null ||
+          new Date(loadedTimestamp).getTime() !==
+            new Date(currentTimestamp).getTime()
+        ) {
+          return false;
+        }
+
+        const lastModified = new Date();
+
+        await db.diagrams
+          .where("diagramId")
+          .equals(loadedDiagramId)
+          .modify({
+            database: database,
+            name: title,
+            lastModified: lastModified,
+            tables: tables,
+            references: relationships,
+            notes: notes,
+            areas: areas,
+            views: views,
+            sqlHeader: sqlHeader,
+            gistId: gistId ?? "",
+            pan: transform.pan,
+            zoom: transform.zoom,
+            loadedFromGistId: loadedFromGistId,
+            ...(databases[database].hasEnums && { enums: enums }),
+            ...(databases[database].hasTypes && { types: types }),
+          });
+
+        loadedLastModifiedRef.current = lastModified;
+        return true;
+      });
+
+      if (saved === "missing") {
+        setSaveState(State.ERROR);
+        Toast.error({
+          content: t("diagram_not_found"),
+          id: "diagram-not-found",
         });
+        return;
+      }
+
+      if (!saved) {
+        setSaveState(State.ERROR);
+        Toast.warning({
+          content: t("diagram_changed_in_another_tab"),
+          id: "diagram-changed-in-another-tab",
+        });
+        return;
+      }
+      setSaveState(State.SAVED);
+      setLastSaved(new Date().toLocaleString());
     }
   }, [
     cloudOnly,
@@ -237,25 +287,27 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
     extensions,
     searchParams,
     setSearchParams,
+    isTemplate,
+    isDiagram,
+    loadedDiagramId,
+    navigate,
+    setSaveState,
+    setLastSaved,
+    database,
+    title,
+    gistId,
     tables,
     relationships,
     notes,
     areas,
     views,
     sqlHeader,
-    types,
-    title,
-    transform,
-    setSaveState,
-    setLastSaved,
-    database,
+    transform.pan,
+    transform.zoom,
     enums,
-    gistId,
+    types,
     loadedFromGistId,
-    isDiagram,
-    isTemplate,
-    loadedDiagramId,
-    navigate,
+    t,
   ]);
 
   const moveToCloud = useCallback(async () => {
@@ -314,6 +366,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
     };
 
     const applyDiagramState = (diagram) => {
+      loadedLastModifiedRef.current = diagram.lastModified;
       setDatabase(diagram.database || DB.GENERIC);
       setGistId(diagram.gistId);
       setLoadedFromGistId(diagram.loadedFromGistId);
@@ -330,6 +383,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
     };
 
     const resetEditorState = () => {
+      loadedLastModifiedRef.current = null;
       setTables([]);
       setRelationships([]);
       setAreas([]);
@@ -441,6 +495,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
       const existingDiagram = await db.diagrams.get({
         loadedFromGistId: shareId,
       });
+      loadedLastModifiedRef.current = existingDiagram?.lastModified ?? null;
       await loadFromGist(shareId, existingDiagram?.diagramId || null);
       return;
     }
