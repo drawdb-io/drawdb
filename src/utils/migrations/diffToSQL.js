@@ -238,6 +238,12 @@ function toEnumDefinition(e, database, q) {
   return `CREATE TYPE ${q(e.name)} AS ENUM (\n${values}\n);`;
 }
 
+// Finds the element that a key such as "tables[id=a1,name=users]" stands for
+function findByKey(elements, key) {
+  const id = key.match(/\[id=([^,\]]+)/)?.[1];
+  return elements?.find((element) => String(element.id) === id);
+}
+
 export const generateMigrationSQL = (
   diff,
   database = DB.POSTGRES,
@@ -608,29 +614,35 @@ export const generateMigrationSQL = (
               }
             }
 
-            if (property === "fields") {
+            const fieldsPath = `${keys[0]}#${childPart}#fields`;
+            if (
+              property === "fields" ||
+              (property === "unique" && !diff[fieldsPath])
+            ) {
               const ns = childPart.indexOf("name=");
               const indexName =
                 ns >= 0
                   ? childPart.substring(ns + 5, childPart.indexOf("]", ns))
                   : "";
-              if (
-                indexName &&
-                Array.isArray(change.from) &&
-                Array.isArray(change.to)
-              ) {
+              const findIndex = (diagram) => {
+                const table = findByKey(diagram.tables, keys[0]);
+                return findByKey(table?.indices, childPart);
+              };
+              const indexTo = findIndex(diagrams.to);
+              const indexFrom = findIndex(diagrams.from);
+              if (indexName && indexTo && indexFrom) {
                 const dropIdx =
                   database === DB.MYSQL || database === DB.MARIADB
                     ? `DROP INDEX ${q(indexName)} ON ${q(name)};`
                     : `DROP INDEX ${q(indexName)};`;
                 const ifNotExists =
                   database === DB.SQLITE ? "IF NOT EXISTS " : "";
-                const mkCreate = (arr, unique = false) =>
-                  `CREATE ${unique ? "UNIQUE " : ""}INDEX ${ifNotExists}${q(indexName)} ON ${q(name)} (${idxFields(arr)});`;
+                const mkCreate = ({ unique, fields }) =>
+                  `CREATE ${unique ? "UNIQUE " : ""}INDEX ${ifNotExists}${q(indexName)} ON ${q(name)} (${idxFields(fields)});`;
                 up.push(dropIdx);
-                up.push(mkCreate(change.to));
+                up.push(mkCreate(indexTo));
                 down.push(dropIdx);
-                down.push(mkCreate(change.from));
+                down.push(mkCreate(indexFrom));
               }
             }
           }
