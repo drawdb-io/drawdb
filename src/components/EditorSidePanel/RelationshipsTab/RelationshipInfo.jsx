@@ -7,19 +7,21 @@ import {
   Collapse,
   Card,
 } from "@douyinfe/semi-ui";
-import {
-  IconClose,
-  IconDeleteStroked,
-  IconPlus,
-} from "@douyinfe/semi-icons";
+import { IconClose, IconDeleteStroked, IconPlus } from "@douyinfe/semi-icons";
 import {
   Cardinality,
   Constraint,
+  Notation,
   Action,
   ObjectType,
   defaultRelationshipColor,
 } from "../../../data/constants";
-import { useDiagram, useLayout, useUndoRedo } from "../../../hooks";
+import {
+  useDiagram,
+  useLayout,
+  useSettings,
+  useUndoRedo,
+} from "../../../hooks";
 import { getRelationshipFields } from "../../../utils/utils";
 import ColorPicker from "../ColorPicker";
 import { useTranslation } from "react-i18next";
@@ -30,6 +32,7 @@ export default function RelationshipInfo({ data }) {
   const { tables, deleteRelationship, updateRelationship } = useDiagram();
   const { t } = useTranslation();
   const { layout } = useLayout();
+  const { settings } = useSettings();
   const [editField, setEditField] = useState({});
   const initialColorRef = useRef(data.color ?? defaultRelationshipColor);
 
@@ -147,9 +150,7 @@ export default function RelationshipInfo({ data }) {
 
   const removePair = (index) => {
     if (pairs.length <= 1) return;
-    const newPairs = pairs
-      .filter((_, i) => i !== index)
-      .map((p) => ({ ...p }));
+    const newPairs = pairs.filter((_, i) => i !== index).map((p) => ({ ...p }));
     commitPairs(newPairs, "[remove field]");
   };
 
@@ -292,39 +293,42 @@ export default function RelationshipInfo({ data }) {
         onChange={changeCardinality}
       />
 
-      {data.cardinality !== Cardinality.ONE_TO_ONE && (
-        <>
-          <div className="text-md font-semibold break-keep mt-2">
-            {t("many_side_label")}:
-          </div>
-          <Input
-            value={data.manyLabel}
-            placeholder={t("label")}
-            onChange={(value) => updateRelationship(data.id, { manyLabel: value })}
-            onFocus={(e) => setEditField({ manyLabel: e.target.value })}
-            readonly={layout.readOnly}
-            onBlur={(e) => {
-              if (e.target.value === editField.manyLabel) return;
-              setUndoStack((prev) => [
-                ...prev,
-                {
-                  action: Action.EDIT,
-                  element: ObjectType.RELATIONSHIP,
-                  component: "self",
-                  rid: data.id,
-                  undo: editField,
-                  redo: { manyLabel: e.target.value },
-                  message: t("edit_relationship", {
-                    refName: e.target.value,
-                    extra: "[manyLabel]",
-                  }),
-                },
-              ]);
-              setRedoStack([]);
-            }}
-          />
-        </>
-      )}
+      {data.cardinality !== Cardinality.ONE_TO_ONE &&
+        settings.notation !== Notation.CROWS_FOOT && (
+          <>
+            <div className="text-md font-semibold break-keep mt-2">
+              {t("many_side_label")}:
+            </div>
+            <Input
+              value={data.manyLabel}
+              placeholder={t("label")}
+              onChange={(value) =>
+                updateRelationship(data.id, { manyLabel: value })
+              }
+              onFocus={(e) => setEditField({ manyLabel: e.target.value })}
+              readonly={layout.readOnly}
+              onBlur={(e) => {
+                if (e.target.value === editField.manyLabel) return;
+                setUndoStack((prev) => [
+                  ...prev,
+                  {
+                    action: Action.EDIT,
+                    element: ObjectType.RELATIONSHIP,
+                    component: "self",
+                    rid: data.id,
+                    undo: editField,
+                    redo: { manyLabel: e.target.value },
+                    message: t("edit_relationship", {
+                      refName: e.target.value,
+                      extra: "[manyLabel]",
+                    }),
+                  },
+                ]);
+                setRedoStack([]);
+              }}
+            />
+          </>
+        )}
 
       <Row gutter={6} className="my-3">
         <Col span={12}>

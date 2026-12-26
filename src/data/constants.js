@@ -35,6 +35,11 @@ export const Cardinality = {
   MANY_TO_ONE: "many_to_one",
 };
 
+export const Notation = {
+  DEFAULT: "default",
+  CROWS_FOOT: "crows_foot",
+};
+
 export const Constraint = {
   NONE: "No action",
   RESTRICT: "Restrict",
