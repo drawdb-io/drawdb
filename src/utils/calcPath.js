@@ -11,9 +11,12 @@ import { getCommentHeight, getFieldOffsetY, getTableWidth } from "./utils";
  *   endFieldIndex: number
  * }} r - Relationship data.
  * @param {number} zoom - Zoom level (used to scale vertical spacing).
+ * @param {boolean} showComments - Whether comments take up space in the tables.
+ * @param {number} stub - Straight run to keep clear next to each table when the
+ * tables overlap horizontally and the line has to loop around them.
  * @returns {string} SVG path "d" attribute string.
  */
-export function calcPath(r, zoom = 1, showComments = true) {
+export function calcPath(r, zoom = 1, showComments = true, stub = 0) {
   if (!r) {
     return "";
   }
@@ -50,6 +53,22 @@ export function calcPath(r, zoom = 1, showComments = true) {
   let radius = 10 * zoom;
   const midX = (x2 + x1 + startWidth) / 2;
   const endX = x2 + endWidth < x1 ? x2 + endWidth : x2;
+
+  if (stub && x1 + startWidth > x2 && x2 + endWidth >= x1) {
+    const onRight = y1 <= y2 === x1 <= x2;
+    const dir = onRight ? 1 : -1;
+    const startX = onRight ? x1 + startWidth : x1;
+    const loopEndX = onRight ? x2 + endWidth : x2;
+    const outerX = onRight
+      ? Math.max(startX, loopEndX)
+      : Math.min(startX, loopEndX);
+    const laneX = outerX + dir * (stub + radius);
+    const corner = Math.min(radius, Math.abs(y2 - y1) / 2);
+    const dy = Math.sign(y2 - y1);
+    return `M ${startX} ${y1} L ${laneX - dir * corner} ${y1} Q ${laneX} ${y1} ${laneX} ${
+      y1 + dy * corner
+    } L ${laneX} ${y2 - dy * corner} Q ${laneX} ${y2} ${laneX - dir * corner} ${y2} L ${loopEndX} ${y2}`;
+  }
 
   if (Math.abs(y1 - y2) <= 36 * zoom) {
     radius = Math.abs(y2 - y1) / 3;
@@ -145,9 +164,11 @@ export function calcPath(r, zoom = 1, showComments = true) {
  *   labelPoint: { x: number, y: number },
  *   startCardinality: { x: number, y: number },
  *   endCardinality: { x: number, y: number },
+ *   startDirection: 1 | -1,
+ *   endDirection: 1 | -1,
  * } | null}
  */
-export function calcCompositePath(r, zoom = 1, showComments = true) {
+export function calcCompositePath(r, zoom = 1, showComments = true, stub = 0) {
   if (!r || !r.startFieldIndices?.length || !r.endFieldIndices?.length) {
     return null;
   }
@@ -174,12 +195,17 @@ export function calcCompositePath(r, zoom = 1, showComments = true) {
   const startCenter = r.startTable.x + startWidth / 2;
   const endCenter = r.endTable.x + endWidth / 2;
   const startIsLeft = startCenter <= endCenter;
-  const startX = startIsLeft ? r.startTable.x + startWidth : r.startTable.x;
-  const endX = startIsLeft ? r.endTable.x : r.endTable.x + endWidth;
-  const dir = startIsLeft ? 1 : -1;
+  const loops =
+    stub > 0 &&
+    r.startTable.x + startWidth > r.endTable.x &&
+    r.endTable.x + endWidth >= r.startTable.x;
+  const dir = startIsLeft || loops ? 1 : -1;
+  const endDir = loops ? 1 : -dir;
+  const startX = dir === 1 ? r.startTable.x + startWidth : r.startTable.x;
+  const endX = endDir === 1 ? r.endTable.x + endWidth : r.endTable.x;
   const fork = 24 * zoom;
   const mergeStartX = startX + dir * fork;
-  const mergeEndX = endX - dir * fork;
+  const mergeEndX = endX + endDir * fork;
 
   const minS = Math.min(...startYs);
   const maxS = Math.max(...startYs);
@@ -187,9 +213,10 @@ export function calcCompositePath(r, zoom = 1, showComments = true) {
   const maxE = Math.max(...endYs);
   const trunkStartY = (minS + maxS) / 2;
   const trunkEndY = (minE + maxE) / 2;
-  const midX = (mergeStartX + mergeEndX) / 2;
-
   const radius = 10 * zoom;
+  const midX = loops
+    ? Math.max(mergeStartX, mergeEndX) + stub + radius
+    : (mergeStartX + mergeEndX) / 2;
 
   // A column branch: horizontal stub from the table edge to the collector x,
   // a rounded corner, then a vertical run down to the trunk level. Branches
@@ -214,7 +241,7 @@ export function calcCompositePath(r, zoom = 1, showComments = true) {
     if (Math.abs(sy - ey) < 0.5) {
       return `M ${sx} ${sy} L ${ex} ${ey}`;
     }
-    const mx = (sx + ex) / 2;
+    const mx = midX;
     const dxs = Math.sign(mx - sx);
     const dxe = Math.sign(ex - mx);
     const dy = Math.sign(ey - sy);
@@ -241,5 +268,7 @@ export function calcCompositePath(r, zoom = 1, showComments = true) {
     labelPoint: { x: midX, y: (trunkStartY + trunkEndY) / 2 },
     startCardinality: { x: mergeStartX, y: trunkStartY },
     endCardinality: { x: mergeEndX, y: trunkEndY },
+    startDirection: dir,
+    endDirection: endDir,
   };
 }

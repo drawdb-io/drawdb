@@ -59,6 +59,8 @@ const en = {
     snap_to_grid: "Snap to grid",
     show_datatype: "Show datatype",
     show_cardinality: "Show cardinality",
+    notation: "Notation",
+    crows_foot: "Crow's foot",
     theme: "Theme",
     light: "Light",
     dark: "Dark",

@@ -46,6 +46,7 @@ import {
   SIDESHEET,
   DB,
   IMPORT_FROM,
+  Notation,
   noteWidth,
   pngExportPixelRatio,
   keyboardPanStep,
@@ -1986,6 +1987,16 @@ export default function ControlPanel({
             showCardinality: !prev.showCardinality,
           })),
       },
+      notation: {
+        children: Object.values(Notation).map((notation) => ({
+          name: t(notation),
+          state: settings.notation === notation && (
+            <i className="bi bi-check2" />
+          ),
+          function: () => setSettings((prev) => ({ ...prev, notation })),
+        })),
+        function: () => {},
+      },
       show_relationship_labels: {
         state: settings.showRelationshipLabels ? (
           <i className="bi bi-toggle-on" />
@@ -2582,6 +2593,7 @@ export default function ControlPanel({
                                             <span className="truncate flex-1 min-w-0">
                                               {e.name}
                                             </span>
+                                            {e.state}
                                             {e.label && (
                                               <Tag
                                                 size="small"
