@@ -238,16 +238,58 @@ function toEnumDefinition(e, database, q) {
   return `CREATE TYPE ${q(e.name)} AS ENUM (\n${values}\n);`;
 }
 
+// The up script runs the steps in this order and the down script backwards.
+// Statements refer to the old names until the step that renames them.
+const STEP_ORDER = [
+  "drop relationships",
+  "enums",
+  "rename enums",
+  "types",
+  "rename types",
+  "tables",
+  "columns",
+  "rename columns",
+  "indexes",
+  "rename indexes",
+  "rename tables",
+  "relationships",
+  "drop types",
+  "drop enums",
+];
+
+function getStep(keys, change) {
+  const element = keys[0].split("[")[0];
+  const lastKey = keys[keys.length - 1];
+  const isRename = lastKey === "name";
+  const isRemoved = lastKey.includes("[") && !change.to;
+
+  if (element === "relationships") {
+    return isRemoved ? "drop relationships" : "relationships";
+  }
+  if (element === "enums" || element === "types") {
+    if (isRemoved && keys.length === 1) return `drop ${element}`;
+    return isRename ? `rename ${element}` : element;
+  }
+  if (keys.length === 1) return "tables";
+  if (keys[1] === "name") return "rename tables";
+  if (/^(indices|uniqueConstraints)/.test(keys[1])) {
+    if (isRemoved) return "tables";
+    return isRename ? "rename indexes" : "indexes";
+  }
+  return isRename ? "rename columns" : "columns";
+}
+
 export const generateMigrationSQL = (
   diff,
   database = DB.POSTGRES,
   diagrams,
 ) => {
   const q = getQuote(database);
-  let up = [];
-  let down = [];
+  const steps = [];
 
   for (const [path, change] of Object.entries(diff)) {
+    const up = [];
+    const down = [];
     const keys = path.split("#");
     const bracketStart = keys[0].indexOf("[");
     const element =
@@ -942,7 +984,17 @@ export const generateMigrationSQL = (
       default:
         break;
     }
+
+    steps.push({ order: STEP_ORDER.indexOf(getStep(keys, change)), up, down });
   }
 
-  return { up: up.join("\n"), down: down.join("\n") };
+  steps.sort((a, b) => a.order - b.order);
+
+  return {
+    up: steps.flatMap((step) => step.up).join("\n"),
+    down: steps
+      .reverse()
+      .flatMap((step) => step.down)
+      .join("\n"),
+  };
 };
