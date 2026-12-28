@@ -59,6 +59,8 @@ const be = {
     snap_to_grid: "Прывязваць да сеткі",
     show_datatype: "Паказваць тып даных",
     show_cardinality: "Паказваць кардынальнасць",
+    notation: "Натацыя",
+    crows_foot: "Варанячая лапка",
     theme: "Тэма",
     light: "Светлая",
     dark: "Цёмная",
@@ -475,6 +477,9 @@ const be = {
     no_diagrams_match_filters: "Няма дыяграм, якія адпавядаюць вашым фільтрам.",
     failed_to_load_short: "Не ўдалося загрузіць",
     invalid_dbml: "Несапраўдны DBML",
+    diagram_not_found: "Дыяграма не знойдзена.",
+    diagram_changed_in_another_tab:
+      "Гэта дыяграма была зменена ў іншай укладцы. Перазагрузіце яе перад захаваннем.",
   },
 };
 
