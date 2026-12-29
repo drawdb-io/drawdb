@@ -28,6 +28,7 @@ import {
 import { isRtl } from "../../../i18n/utils/rtl";
 import { useExtensions } from "../../../context/ExtensionsContext";
 import { importSQL } from "../../../utils/importSQL";
+import { jsonDiagramIsValid } from "../../../utils/validateSchema";
 import { fromSchemaQuery } from "../../../utils/importFrom/schemaQuery";
 import { autoArrange } from "../../../utils/autoArrange";
 import { getTableHeight } from "../../../utils/utils";
@@ -158,12 +159,30 @@ export default function Modal({
     }
 
     try {
-      const diagramData = importSQL(
-        ast,
-        database === DB.GENERIC ? importDb : database,
-        database,
-        importSource.overwrite ? [] : tables,
-      );
+      const diagramData = {
+        notes: [],
+        subjectAreas: [],
+        types: [],
+        enums: [],
+        ...importSQL(
+          ast,
+          targetDatabase,
+          database,
+          importSource.overwrite ? [] : tables,
+        ),
+      };
+
+      // A statement like SELECT can parse successfully but would erase the
+      // current diagram on overwrite. Count only objects the editor can load.
+      const { hasTypes, hasEnums } = databases[database];
+      const hasContent =
+        diagramData.tables?.length ||
+        (hasTypes && diagramData.types?.length) ||
+        (hasEnums && diagramData.enums?.length);
+      if (!hasContent || !jsonDiagramIsValid(diagramData)) {
+        setError({ type: STATUS.ERROR, message: t("invalid_sql_diagram") });
+        return;
+      }
 
       applyImportedDiagram(diagramData);
     } catch (e) {

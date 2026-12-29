@@ -369,6 +369,8 @@ const zh_tw = {
     diagrams: "圖表",
     logo: "標誌",
     check_syntax_errors: "請檢查是否有語法錯誤，或將此錯誤告訴我們。",
+    invalid_sql_diagram:
+      "無法從 SQL 產生有效的圖表，請檢查資料庫結構定義後再試一次。",
     parse_error_at: "{{name}} [第 {{line}} 行，第 {{column}} 欄]：{{message}}",
     overwrite_checkbox: "覆蓋核取方塊",
     file_contains_error: "檔案包含錯誤。",

@@ -361,6 +361,8 @@ const zh = {
     diagrams: "图表",
     logo: "标志",
     check_syntax_errors: "请检查语法错误，或将此错误告知我们。",
+    invalid_sql_diagram:
+      "未能从 SQL 生成有效的图表，请检查数据库结构定义后重试。",
     parse_error_at: "{{name}} [第 {{line}} 行，第 {{column}} 列]：{{message}}",
     overwrite_checkbox: "覆盖复选框",
     file_contains_error: "文件包含错误。",

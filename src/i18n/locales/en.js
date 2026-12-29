@@ -433,6 +433,8 @@ const en = {
     logo: "logo",
     check_syntax_errors:
       "Please check for syntax errors or let us know about the error.",
+    invalid_sql_diagram:
+      "The SQL did not produce a valid diagram. Check the schema definitions and try again.",
     parse_error_at: "{{name}} [Ln {{line}}, Col {{column}}]: {{message}}",
     overwrite_checkbox: "overwrite checkbox",
     file_contains_error: "The file contains an error.",
