@@ -86,6 +86,19 @@ export function fromOracleSQL(
 
             table.fields.push(field);
           } else if (d.resource === "constraint") {
+            // The parser sets primary_key on foreign keys as well
+            if (
+              d.constraint?.primary_key === "primary key" &&
+              !d.constraint.reference
+            ) {
+              d.constraint.columns.forEach((name) => {
+                table.fields.forEach((f) => {
+                  if (f.name === name) f.primary = true;
+                });
+              });
+              return;
+            }
+
             if (
               d.constraint?.unique === "unique" &&
               Array.isArray(d.constraint.columns)
