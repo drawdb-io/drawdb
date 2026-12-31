@@ -932,6 +932,8 @@ export default function Canvas() {
     { passive: false },
   );
 
+  const svgViewBox = `${viewBox.left} ${viewBox.top} ${viewBox.width} ${viewBox.height}`;
+
   return (
     <div className="grow h-full touch-none" id="canvas">
       <div
@@ -941,6 +943,39 @@ export default function Canvas() {
           backgroundColor: settings.mode === "dark" ? darkBgTheme : "white",
         }}
       >
+        {settings.showGrid && (
+          <svg
+            className="absolute w-full h-full pointer-events-none"
+            viewBox={svgViewBox}
+          >
+            <defs>
+              <pattern
+                id="pattern-grid"
+                x={-gridCircleRadius}
+                y={-gridCircleRadius}
+                width={gridSize}
+                height={gridSize}
+                patternUnits="userSpaceOnUse"
+                patternContentUnits="userSpaceOnUse"
+              >
+                <circle
+                  cx={gridCircleRadius}
+                  cy={gridCircleRadius}
+                  r={gridCircleRadius}
+                  fill="rgb(99, 152, 191)"
+                  opacity="1"
+                />
+              </pattern>
+            </defs>
+            <rect
+              x={viewBox.left}
+              y={viewBox.top}
+              width={viewBox.width}
+              height={viewBox.height}
+              fill="url(#pattern-grid)"
+            />
+          </svg>
+        )}
         <svg
           id="diagram"
           ref={canvasRef}
@@ -954,38 +989,8 @@ export default function Canvas() {
             }
           }}
           className="absolute w-full h-full touch-none"
-          viewBox={`${viewBox.left} ${viewBox.top} ${viewBox.width} ${viewBox.height}`}
+          viewBox={svgViewBox}
         >
-          {settings.showGrid && (
-            <>
-              <defs>
-                <pattern
-                  id="pattern-grid"
-                  x={-gridCircleRadius}
-                  y={-gridCircleRadius}
-                  width={gridSize}
-                  height={gridSize}
-                  patternUnits="userSpaceOnUse"
-                  patternContentUnits="userSpaceOnUse"
-                >
-                  <circle
-                    cx={gridCircleRadius}
-                    cy={gridCircleRadius}
-                    r={gridCircleRadius}
-                    fill="rgb(99, 152, 191)"
-                    opacity="1"
-                  />
-                </pattern>
-              </defs>
-              <rect
-                x={viewBox.left}
-                y={viewBox.top}
-                width={viewBox.width}
-                height={viewBox.height}
-                fill="url(#pattern-grid)"
-              />
-            </>
-          )}
           {areas.map((a) => (
             <Area
               key={a.id}
