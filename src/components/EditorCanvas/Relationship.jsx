@@ -2,13 +2,18 @@ import {
   memo,
   useCallback,
   useContext,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { Cardinality, ObjectType, Tab } from "../../data/constants";
+import {
+  Cardinality,
+  Notation,
+  ObjectType,
+  Tab,
+  darkBgTheme,
+} from "../../data/constants";
 import { calcPath, calcCompositePath } from "../../utils/calcPath";
 import { useSettings, useLayout, useSelect, useDiagram } from "../../hooks";
 import { SelectActionsContext } from "../../context/SelectContext";
@@ -23,6 +28,7 @@ import {
 
 const labelFontSize = 16;
 const cardinalityOffset = 28;
+const crowsFootLength = 26;
 
 export default memo(function Relationship({
   data,
@@ -104,6 +110,9 @@ const RelationshipPath = memo(function RelationshipPath({
 }) {
   const { settings } = useSettings();
   const { t } = useTranslation();
+  const showCrowsFoot =
+    settings.showCardinality && settings.notation === Notation.CROWS_FOOT;
+  const stub = showCrowsFoot ? crowsFootLength : 0;
 
   const pathValues = useMemo(() => {
     if (!startTable || !endTable || startTable.hidden || endTable.hidden)
@@ -159,14 +168,15 @@ const RelationshipPath = memo(function RelationshipPath({
       },
       1,
       settings.showComments,
+      stub,
     );
-  }, [pathValues, isComposite, settings.showComments]);
+  }, [pathValues, isComposite, settings.showComments, stub]);
 
   const d = useMemo(() => {
     if (!pathValues) return null;
     if (composite) return composite.path;
-    return calcPath(pathValues, 1, settings.showComments);
-  }, [pathValues, composite, settings.showComments]);
+    return calcPath(pathValues, 1, settings.showComments, stub);
+  }, [pathValues, composite, settings.showComments, stub]);
 
   const pathRef = useRef();
   const [hovered, setHovered] = useState(false);
@@ -178,31 +188,46 @@ const RelationshipPath = memo(function RelationshipPath({
       return;
     }
 
-    let labelPoint, startPoint, endPoint;
+    let labelPoint, startPoint, endPoint, startFoot, endFoot;
     if (composite) {
       labelPoint = composite.labelPoint;
       startPoint = composite.startCardinality;
       endPoint = composite.endCardinality;
+      startFoot = { ...startPoint, direction: composite.startDirection };
+      endFoot = { ...endPoint, direction: composite.endDirection };
     } else {
       const path = pathRef.current;
       const pathLength = path.getTotalLength();
       labelPoint = path.getPointAtLength(pathLength / 2);
       startPoint = path.getPointAtLength(cardinalityOffset);
       endPoint = path.getPointAtLength(pathLength - cardinalityOffset);
+      const pathStart = path.getPointAtLength(0);
+      const pathEnd = path.getPointAtLength(pathLength);
+      startFoot = {
+        x: pathStart.x,
+        y: pathStart.y,
+        direction: path.getPointAtLength(1).x < pathStart.x ? -1 : 1,
+      };
+      endFoot = {
+        x: pathEnd.x,
+        y: pathEnd.y,
+        direction: path.getPointAtLength(pathLength - 1).x < pathEnd.x ? -1 : 1,
+      };
     }
 
     setAnchors({
-      label: {
-        x: labelPoint.x,
-        y: labelPoint.y,
-      },
+      label: { x: labelPoint.x, y: labelPoint.y },
       start: { x: startPoint.x, y: startPoint.y },
       end: { x: endPoint.x, y: endPoint.y },
+      startFoot,
+      endFoot,
     });
   }, [d, composite]);
 
   let cardinalityStart = "1";
   let cardinalityEnd = "1";
+  let startIsMany = false;
+  let endIsMany = false;
 
   switch (data.cardinality) {
     // the translated values are to ensure backwards compatibility
@@ -210,11 +235,13 @@ const RelationshipPath = memo(function RelationshipPath({
     case Cardinality.MANY_TO_ONE:
       cardinalityStart = data.manyLabel || "n";
       cardinalityEnd = "1";
+      startIsMany = true;
       break;
     case t(Cardinality.ONE_TO_MANY):
     case Cardinality.ONE_TO_MANY:
       cardinalityStart = "1";
       cardinalityEnd = data.manyLabel || "n";
+      endIsMany = true;
       break;
     case t(Cardinality.ONE_TO_ONE):
     case Cardinality.ONE_TO_ONE:
@@ -226,6 +253,14 @@ const RelationshipPath = memo(function RelationshipPath({
   }
 
   if (!d) return null;
+
+  const [fkTable, fkFieldIndices] = endIsMany
+    ? [pathValues.endTable, pathValues.endFieldIndices]
+    : [pathValues.startTable, pathValues.startFieldIndices];
+  const isFkNullable = fkFieldIndices.some((i) => {
+    const field = fkTable.fields[i];
+    return !field?.notNull && !field?.primary;
+  });
 
   return (
     <g
@@ -250,10 +285,10 @@ const RelationshipPath = memo(function RelationshipPath({
         fill="none"
         cursor="pointer"
       />
-      {settings.showRelationshipLabels && (
+      {anchors && settings.showRelationshipLabels && (
         <text
-          x={anchors?.label.x ?? 0}
-          y={anchors?.label.y ?? 0}
+          x={anchors.label.x}
+          y={anchors.label.y}
           fill={data.color ?? (settings.mode === "dark" ? "lightgrey" : "#333")}
           fontSize={labelFontSize}
           fontWeight={500}
@@ -264,7 +299,23 @@ const RelationshipPath = memo(function RelationshipPath({
           {data.name}
         </text>
       )}
-      {anchors && settings.showCardinality && (
+      {anchors && showCrowsFoot && (
+        <>
+          <CrowsFoot
+            {...anchors.startFoot}
+            isMany={startIsMany}
+            isOptional={endIsMany ? isFkNullable : true}
+            color={data.color}
+          />
+          <CrowsFoot
+            {...anchors.endFoot}
+            isMany={endIsMany}
+            isOptional={endIsMany ? true : isFkNullable}
+            color={data.color}
+          />
+        </>
+      )}
+      {anchors && settings.showCardinality && !showCrowsFoot && (
         <>
           <CardinalityLabel
             x={anchors.start.x}
@@ -284,11 +335,40 @@ const RelationshipPath = memo(function RelationshipPath({
   );
 });
 
+function CrowsFoot({ x, y, direction, isMany, isOptional, color }) {
+  const { settings } = useSettings();
+  const at = (distance) => x + direction * distance;
+  const bar = (distance) => `M ${at(distance)} ${y - 8} V ${y + 8}`;
+
+  return (
+    <g
+      stroke={color ?? "grey"}
+      strokeWidth={2}
+      fill="none"
+      className="group-hover:stroke-sky-600 pointer-events-none"
+    >
+      <path
+        d={isMany ? `M ${x} ${y - 9} L ${at(14)} ${y} L ${x} ${y + 9}` : bar(9)}
+      />
+      {isOptional ? (
+        <circle
+          cx={at(20)}
+          cy={y}
+          r={5}
+          fill={settings.mode === "dark" ? darkBgTheme : "white"}
+        />
+      ) : (
+        <path d={bar(isMany ? 19 : 15)} />
+      )}
+    </g>
+  );
+}
+
 function CardinalityLabel({ x, y, text, color, r = 12, padding = 14 }) {
   const [textWidth, setTextWidth] = useState(0);
   const textRef = useRef(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (textRef.current) {
       const bbox = textRef.current.getBBox();
       setTextWidth(bbox.width);

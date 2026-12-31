@@ -15,6 +15,7 @@ import {
   IconEditStroked,
   IconCopyStroked,
   IconKeyStroked,
+  IconHash,
   IconLock,
   IconUnlock,
 } from "@douyinfe/semi-icons";
@@ -91,6 +92,11 @@ export default memo(function Table({
   const visibleFields = useMemo(
     () => visibleFieldEntries.map(({ field }) => field),
     [visibleFieldEntries],
+  );
+
+  const indexedFieldNames = useMemo(
+    () => new Set((tableData.indices ?? []).flatMap((idx) => idx.fields)),
+    [tableData.indices],
   );
 
   const toggleTableCollapse = (e) => {
@@ -398,6 +404,7 @@ export default memo(function Table({
                       field={e}
                       tableId={tableData.id}
                       database={database}
+                      indices={tableData.indices}
                     />
                   }
                   position="right"
@@ -528,6 +535,9 @@ export default memo(function Table({
             ) : settings.showDataTypes ? (
               <div className="flex gap-1 items-center">
                 {fieldData.primary && <IconKeyStroked />}
+                {indexedFieldNames.has(fieldData.name) && (
+                  <IconHash size="small" />
+                )}
                 {!fieldData.notNull && <span className="font-mono">?</span>}
                 <span
                   className={
@@ -563,7 +573,7 @@ export default memo(function Table({
   }
 });
 
-function FieldSummary({ field: e, tableId, database }) {
+function FieldSummary({ field: e, tableId, database, indices }) {
   const { tables, relationships } = useDiagram();
   const { t } = useTranslation();
   const resolved = resolveType(database, e.type);
@@ -578,6 +588,9 @@ function FieldSummary({ field: e, tableId, database }) {
   });
   const refTable = rel && tables.find((tbl) => tbl.id === rel.endTableId);
   const refField = refTable?.fields.find((f) => f.id === matchedEndFieldId);
+  const fieldIndices = (indices ?? []).filter((idx) =>
+    idx.fields.includes(e.name),
+  );
   const reference =
     refTable && refField
       ? { tableName: refTable.name, fieldName: refField.name }
@@ -625,11 +638,22 @@ function FieldSummary({ field: e, tableId, database }) {
           {t("autoincrement")}
         </Tag>
       )}
+      {fieldIndices.length > 0 && (
+        <Tag color="orange" className="me-2 my-2">
+          {t("indexed")}
+        </Tag>
+      )}
       {reference && (
         <Tag color="light-blue" className="me-2 my-2">
           {t("foreign_key")}
         </Tag>
       )}
+      {fieldIndices.map((idx) => (
+        <p key={idx.id ?? idx.name}>
+          <strong>{t("index")}: </strong>
+          {idx.name}({idx.fields.join(", ")}){idx.unique && ` · ${t("unique")}`}
+        </p>
+      ))}
       {reference && (
         <p>
           <strong>{t("references")}: </strong>

@@ -59,6 +59,8 @@ const en = {
     snap_to_grid: "Snap to grid",
     show_datatype: "Show datatype",
     show_cardinality: "Show cardinality",
+    notation: "Notation",
+    crows_foot: "Crow's foot",
     theme: "Theme",
     light: "Light",
     dark: "Dark",
@@ -122,6 +124,8 @@ const en = {
     nullable: "Nullable",
     primary: "Primary",
     unique: "Unique",
+    indexed: "Indexed",
+    index: "Index",
     autoincrement: "Autoincrement",
     default_value: "Default",
     check: "Check expression",
@@ -411,6 +415,7 @@ const en = {
     move_to_cloud_prompt:
       "This diagram is stored locally on your browser. Move it to the cloud?",
     move: "Move",
+    move_to_cloud: "Move to cloud",
     dismiss: "Dismiss",
     view_actions: "View actions",
     see_more: "See more",
@@ -453,6 +458,9 @@ const en = {
     no_diagrams_match_filters: "No diagrams match your filters.",
     failed_to_load_short: "Failed to load",
     invalid_dbml: "Invalid DBML",
+    diagram_not_found: "Diagram not found.",
+    diagram_changed_in_another_tab:
+      "This diagram was changed in another tab. Reload it before saving.",
   },
 };
 

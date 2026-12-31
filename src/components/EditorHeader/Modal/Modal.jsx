@@ -7,7 +7,7 @@ import {
   Toast,
 } from "@douyinfe/semi-ui";
 import { saveAs } from "file-saver";
-import { Parser } from "node-sql-parser";
+import { Parser } from "@drawdb/node-sql-parser";
 import { Parser as OracleParser } from "oracle-sql-parser";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";

@@ -1,5 +1,6 @@
 import { createContext, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Notation } from "../data/constants";
 import { queryConfig } from "../utils/queryConfig";
 
 const defaultSettings = {
@@ -11,6 +12,7 @@ const defaultSettings = {
   mode: "light",
   autosave: true,
   showCardinality: true,
+  notation: Notation.DEFAULT,
   showRelationshipLabels: true,
   showDebugCoordinates: false,
   showComments: false,

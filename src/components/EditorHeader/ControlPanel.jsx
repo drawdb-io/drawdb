@@ -46,6 +46,7 @@ import {
   SIDESHEET,
   DB,
   IMPORT_FROM,
+  Notation,
   noteWidth,
   pngExportPixelRatio,
   keyboardPanStep,
@@ -148,6 +149,7 @@ export default function ControlPanel({
   startWith,
   setStartWith,
   onBackToStart,
+  onMoveToCloud,
 }) {
   const { id: diagramId } = useParams();
 
@@ -1327,6 +1329,12 @@ export default function ControlPanel({
         shortcut: "Ctrl+Shift+S",
         disabled: layout.readOnly,
       },
+      ...(typeof onMoveToCloud === "function" && {
+        move_to_cloud: {
+          function: onMoveToCloud,
+          disabled: layout.readOnly,
+        },
+      }),
       save_as_template: {
         function: async () => {
           await db.templates
@@ -1979,6 +1987,16 @@ export default function ControlPanel({
             showCardinality: !prev.showCardinality,
           })),
       },
+      notation: {
+        children: Object.values(Notation).map((notation) => ({
+          name: t(notation),
+          state: settings.notation === notation && (
+            <i className="bi bi-check2" />
+          ),
+          function: () => setSettings((prev) => ({ ...prev, notation })),
+        })),
+        function: () => {},
+      },
       show_relationship_labels: {
         state: settings.showRelationshipLabels ? (
           <i className="bi bi-toggle-on" />
@@ -2501,6 +2519,18 @@ export default function ControlPanel({
               {(showEditName || modal === MODAL.RENAME) && !layout.readOnly && (
                 <IconEdit />
               )}
+              {!layout.readOnly && typeof onMoveToCloud === "function" && (
+                <Tooltip content={t("move_to_cloud")} position="bottom">
+                  <Button
+                    size="small"
+                    theme="borderless"
+                    type="primary"
+                    aria-label={t("move_to_cloud")}
+                    icon={<i className="bi bi-cloud-arrow-up text-base" />}
+                    onClick={onMoveToCloud}
+                  />
+                </Tooltip>
+              )}
             </div>
             <div className="flex items-center">
               <div className="flex justify-start text-md select-none me-2">
@@ -2563,6 +2593,7 @@ export default function ControlPanel({
                                             <span className="truncate flex-1 min-w-0">
                                               {e.name}
                                             </span>
+                                            {e.state}
                                             {e.label && (
                                               <Tag
                                                 size="small"
