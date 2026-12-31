@@ -576,7 +576,8 @@ export default function ControlPanel({
               ...table.indices,
               {
                 id: table.indices.length,
-                name: `index_${table.indices.length}`,
+                name: `${table.name}_index_${table.indices.length}`,
+                unique: false,
                 fields: [],
               },
             ],
