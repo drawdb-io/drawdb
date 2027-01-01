@@ -65,22 +65,20 @@ export function uniqueConstraintClause(table, quote) {
   );
 }
 
+export function quoteSQLiteIdentifier(name) {
+  return `"${String(name).replaceAll('"', '""')}"`;
+}
+
 export function getInlineFK(table, obj) {
   let fks = [];
   obj.references.forEach((r) => {
     if (r.startTableId === table.id) {
       const endTable = obj.tables.find((t) => t.id === r.endTableId);
-      const { startColumns, endColumns } = getFkColumnNames(
-        r,
-        table,
-        endTable,
-      );
+      const { startColumns, endColumns } = getFkColumnNames(r, table, endTable);
+      const local = startColumns.map(quoteSQLiteIdentifier).join(", ");
+      const referenced = endColumns.map(quoteSQLiteIdentifier).join(", ");
       fks.push(
-        `\tFOREIGN KEY (${startColumns
-          .map((c) => `"${c}"`)
-          .join(", ")}) REFERENCES "${endTable?.name}"(${endColumns
-          .map((c) => `"${c}"`)
-          .join(", ")})\n\tON UPDATE ${r.updateConstraint.toUpperCase()} ON DELETE ${r.deleteConstraint.toUpperCase()}`,
+        `\tFOREIGN KEY (${local}) REFERENCES ${quoteSQLiteIdentifier(endTable?.name)}(${referenced})\n\tON UPDATE ${r.updateConstraint.toUpperCase()} ON DELETE ${r.deleteConstraint.toUpperCase()}`,
       );
     }
   });

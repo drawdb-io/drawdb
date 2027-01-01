@@ -13,6 +13,7 @@ import {
   getRelationshipFields,
 } from "./utils";
 import { dbToTypes } from "../data/datatypes";
+import { quoteSQLiteIdentifier } from "./exportSQL/shared";
 
 export const JoinType = {
   INNER: "INNER",
@@ -40,6 +41,7 @@ const valuelessOperators = new Set([
 ]);
 
 const quoteFor = {
+  [DB.SQLITE]: quoteSQLiteIdentifier,
   [DB.MYSQL]: (s) => `\`${s}\``,
   [DB.MARIADB]: (s) => `\`${s}\``,
   [DB.MSSQL]: (s) => `[${s}]`,
