@@ -15,8 +15,31 @@ import { DragHandle } from "../../SortableList/DragHandle";
 import FieldDetails from "./FieldDetails";
 import { getCustomTypesForDb, resolveType } from "../../../utils/customTypes";
 
+// Indices and unique constraints refer to fields by name. Rename the entries
+// of a renamed field, unless another field has the old or the new name, since
+// the entries could then belong to that field.
+function renameInIndices(table, fid, oldName, newName) {
+  const nameTaken = table.fields.some(
+    (f) => f.id !== fid && (f.name === oldName || f.name === newName),
+  );
+  if (nameTaken) return null;
+
+  const undo = {};
+  const redo = {};
+  ["indices", "uniqueConstraints"].forEach((key) => {
+    const entries = table[key] ?? [];
+    if (!entries.some((e) => e.fields.includes(oldName))) return;
+    undo[key] = entries;
+    redo[key] = entries.map((e) => ({
+      ...e,
+      fields: e.fields.map((f) => (f === oldName ? newName : f)),
+    }));
+  });
+  return Object.keys(redo).length > 0 ? { undo, redo } : null;
+}
+
 export default function TableField({ data, tid, index, inherited }) {
-  const { updateField } = useDiagram();
+  const { updateField, updateTable } = useDiagram();
   const { types } = useTypes();
   const { enums } = useEnums();
   const { layout } = useLayout();
@@ -43,6 +66,13 @@ export default function TableField({ data, tid, index, inherited }) {
           onFocus={(e) => setEditField({ name: e.target.value })}
           onBlur={(e) => {
             if (e.target.value === editField.name) return;
+            const indices = renameInIndices(
+              table,
+              data.id,
+              editField.name,
+              e.target.value,
+            );
+            if (indices) updateTable(tid, indices.redo);
             setUndoStack((prev) => [
               ...prev,
               {
@@ -53,6 +83,8 @@ export default function TableField({ data, tid, index, inherited }) {
                 fid: data.id,
                 undo: editField,
                 redo: { name: e.target.value },
+                tableUndo: indices?.undo,
+                tableRedo: indices?.redo,
                 message: t("edit_table", {
                   tableName: table.name,
                   extra: "[field]",
