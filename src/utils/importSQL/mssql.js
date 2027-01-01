@@ -286,21 +286,19 @@ export function fromMSSQL(ast, diagramDb = DB.GENERIC, existingTables = []) {
     }
   };
 
-  if (ast.go_next) {
-    let x = { ...ast };
-    let done = false;
-    while (!done) {
-      parseSingleStatement(x.ast);
-      done = Array.isArray(x.go_next) && x.go_next.length === 0;
-      x = { ...x.go_next };
+  const parseAST = (node) => {
+    if (!node) return;
+    if (Array.isArray(node)) {
+      node.forEach(parseAST);
+    } else if (typeof node === "object" && "ast" in node && !("type" in node)) {
+      parseAST(node.ast);
+      parseAST(node.go_next);
+    } else if (typeof node === "object") {
+      parseSingleStatement(node);
     }
-  } else if (Array.isArray(ast)) {
-    ast.forEach((e) => {
-      parseSingleStatement(e);
-    });
-  } else if (typeof ast === "object") {
-    parseSingleStatement(ast);
-  }
+  };
+
+  parseAST(ast);
 
   return { tables, relationships };
 }
