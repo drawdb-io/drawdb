@@ -1,6 +1,7 @@
 import { appendViews } from "../views";
 import { dbToTypes } from "../../data/datatypes";
 import {
+  exportFieldComment,
   parseDefault,
   uniqueConstraintClause,
   getFkColumnNames,
@@ -26,7 +27,7 @@ function tablesToOracleSQL(diagram) {
         }CREATE TABLE "${table.name}" (\n${table.fields
           .map(
             (field) =>
-              `${field.comment === "" ? "" : `\t-- ${field.comment}\n`}\t"${
+              `${exportFieldComment(field.comment)}\t"${
                 field.name
               }" ${field.type}${
                 field.size !== undefined && field.size !== ""
