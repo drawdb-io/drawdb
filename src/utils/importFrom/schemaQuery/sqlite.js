@@ -93,7 +93,9 @@ SELECT json_object(
   'skipped', json_object(
     'views', (SELECT count(*) FROM sqlite_master WHERE type = 'view'),
     'indexes', (SELECT count(*) FROM idx WHERE idx.partial = 1 OR idx.exprs > 0),
-    'checks', (SELECT coalesce(sum((length(sql) - length(replace(upper(sql), 'CHECK', ''))) / 5), 0) FROM tbl)
+    'checks', (SELECT coalesce(sum((length(s) - length(replace(s, char(1) || '(', ''))) / 2), 0)
+      FROM (SELECT replace(replace(replace(replace(t, ' CHECK', char(1)), ',CHECK', char(1)), ')CHECK', char(1)), ' ', '') AS s
+        FROM (SELECT replace(replace(replace(' ' || upper(sql), char(9), ' '), char(10), ' '), char(13), ' ') AS t FROM tbl)))
   )
 ) AS drawdb_schema;`;
 
