@@ -84,7 +84,7 @@ export default function DiagramContextProvider({ children }) {
     if (data) {
       setTables((prev) => {
         const temp = prev.slice();
-        temp.splice(data.index || tables.length, 0, data.table);
+        temp.splice(data.index ?? prev.length, 0, data.table);
         return temp;
       });
     } else {
@@ -94,7 +94,7 @@ export default function DiagramContextProvider({ children }) {
       setUndoStack((prev) => [
         ...prev,
         {
-          data: data || { table: newTable, index: tables.length - 1 },
+          data: data || { table: newTable, index: tables.length },
           action: Action.ADD,
           element: ObjectType.TABLE,
           message: t("add_table"),
