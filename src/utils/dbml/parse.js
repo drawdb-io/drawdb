@@ -54,7 +54,11 @@ function parseTable(table) {
   return {
     name: table.name,
     comment: table.note ?? "",
-    color: table.headerColor ?? null,
+    color:
+      table.headerColor?.replace(
+        /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i,
+        "#$1$1$2$2$3$3",
+      ) ?? null,
     fields: table.fields.map((field) => parseField(field, primaryKeyColumns)),
     indices: table.indexes
       .filter((index) => !index.pk)
