@@ -47,6 +47,7 @@ const affinity = {
 export function fromSQLite(ast, diagramDb = DB.GENERIC, existingTables = []) {
   const tables = [];
   const relationships = [];
+  const pendingForeignKeys = [];
 
   const addRelationshipFromReferenceDef = (
     startTable,
@@ -186,11 +187,7 @@ export function fromSQLite(ast, diagramDb = DB.GENERIC, existingTables = []) {
     table.fields.push(field);
 
     if (d.reference_definition) {
-      addRelationshipFromReferenceDef(
-        table,
-        [field.name],
-        d.reference_definition,
-      );
+      pendingForeignKeys.push([table, [field.name], d.reference_definition]);
     }
   };
 
@@ -221,11 +218,11 @@ export function fromSQLite(ast, diagramDb = DB.GENERIC, existingTables = []) {
                 });
               });
             } else if (constraintType === "foreign key") {
-              addRelationshipFromReferenceDef(
+              pendingForeignKeys.push([
                 table,
                 d.definition.map((c) => c.column),
                 d.reference_definition,
-              );
+              ]);
             } else if (constraintType.includes("unique")) {
               const fields = d.definition.map((c) => c.column);
               const name =
@@ -277,6 +274,10 @@ export function fromSQLite(ast, diagramDb = DB.GENERIC, existingTables = []) {
     ast.forEach((e) => parseSingleStatement(e));
   } else {
     parseSingleStatement(ast);
+  }
+
+  for (const [table, fields, definition] of pendingForeignKeys) {
+    addRelationshipFromReferenceDef(table, fields, definition);
   }
 
   return { tables, relationships };
