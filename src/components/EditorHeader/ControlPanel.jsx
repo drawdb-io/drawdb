@@ -29,6 +29,7 @@ import {
   Modal as SemiModal,
 } from "@douyinfe/semi-ui";
 import { toPng, toJpeg, toSvg } from "html-to-image";
+import { renderDiagram } from "../../utils/exportAs/image";
 import {
   jsonToMySQL,
   jsonToPostgreSQL,
@@ -48,6 +49,7 @@ import {
   IMPORT_FROM,
   Notation,
   noteWidth,
+  darkBgTheme,
   pngExportPixelRatio,
   keyboardPanStep,
 } from "../../data/constants";
@@ -707,20 +709,30 @@ export default function ControlPanel({
       showFieldSummary: !prev.showFieldSummary,
     }));
   };
-  const copyAsImage = () => {
-    toPng(document.getElementById("canvas"), {
-      pixelRatio: pngExportPixelRatio,
-    }).then(function (dataUrl) {
+  const backgroundColor = settings.mode === "dark" ? darkBgTheme : "white";
+  const exportImage = async (extension, render, options) => {
+    openExportModal(MODAL.IMG);
+    try {
+      const { dataUrl } = await renderDiagram(render, options);
+      setExportData((prev) => ({ ...prev, data: dataUrl, extension }));
+    } catch {
+      setModal(MODAL.NONE);
+      Toast.error(t("oops_smth_went_wrong"));
+    }
+  };
+  const copyAsImage = async () => {
+    try {
+      const { dataUrl } = await renderDiagram(toPng, {
+        pixelRatio: pngExportPixelRatio,
+      });
       const blob = dataURItoBlob(dataUrl);
-      navigator.clipboard
-        .write([new ClipboardItem({ "image/png": blob })])
-        .then(() => {
-          Toast.success(t("copied_to_clipboard"));
-        })
-        .catch(() => {
-          Toast.error(t("oops_smth_went_wrong"));
-        });
-    });
+      await navigator.clipboard.write([
+        new ClipboardItem({ "image/png": blob }),
+      ]);
+      Toast.success(t("copied_to_clipboard"));
+    } catch {
+      Toast.error(t("oops_smth_went_wrong"));
+    }
   };
   const resetView = () =>
     setTransform((prev) => ({ ...prev, zoom: 1, pan: { x: 0, y: 0 } }));
@@ -1629,49 +1641,17 @@ export default function ControlPanel({
         children: [
           {
             name: "PNG",
-            function: () => {
-              toPng(document.getElementById("canvas"), {
-                pixelRatio: pngExportPixelRatio,
-              }).then(function (dataUrl) {
-                setExportData((prev) => ({
-                  ...prev,
-                  data: dataUrl,
-                  extension: "png",
-                }));
-              });
-              openExportModal(MODAL.IMG);
-            },
+            function: () =>
+              exportImage("png", toPng, { pixelRatio: pngExportPixelRatio }),
           },
           {
             name: "JPEG",
-            function: () => {
-              toJpeg(document.getElementById("canvas"), { quality: 0.95 }).then(
-                function (dataUrl) {
-                  setExportData((prev) => ({
-                    ...prev,
-                    data: dataUrl,
-                    extension: "jpeg",
-                  }));
-                },
-              );
-              openExportModal(MODAL.IMG);
-            },
+            function: () =>
+              exportImage("jpeg", toJpeg, { backgroundColor, quality: 0.95 }),
           },
           {
             name: "SVG",
-            function: () => {
-              const filter = (node) => node.tagName !== "i";
-              toSvg(document.getElementById("canvas"), { filter: filter }).then(
-                function (dataUrl) {
-                  setExportData((prev) => ({
-                    ...prev,
-                    data: dataUrl,
-                    extension: "svg",
-                  }));
-                },
-              );
-              openExportModal(MODAL.IMG);
-            },
+            function: () => exportImage("svg", toSvg),
           },
           {
             name: "JSON",
@@ -1719,24 +1699,21 @@ export default function ControlPanel({
           },
           {
             name: "PDF",
-            function: () => {
-              const canvas = document.getElementById("canvas");
+            function: async () => {
               const filename = `${title}_${new Date().toISOString()}`;
-              toJpeg(canvas).then(function (dataUrl) {
-                const doc = new jsPDF("l", "px", [
-                  canvas.offsetWidth,
-                  canvas.offsetHeight,
-                ]);
-                doc.addImage(
-                  dataUrl,
-                  "jpeg",
-                  0,
-                  0,
-                  canvas.offsetWidth,
-                  canvas.offsetHeight,
-                );
+              try {
+                const { dataUrl, width, height } = await renderDiagram(toJpeg, {
+                  backgroundColor,
+                });
+                // jsPDF clips each side independently at 14,400 points (10,800 px).
+                const scale = Math.min(1, 10800 / Math.max(width, height));
+                const size = [width * scale, height * scale];
+                const doc = new jsPDF(width > height ? "l" : "p", "px", size);
+                doc.addImage(dataUrl, "jpeg", 0, 0, ...size);
                 doc.save(`${filename}.pdf`);
-              });
+              } catch {
+                Toast.error(t("oops_smth_went_wrong"));
+              }
             },
           },
           {
