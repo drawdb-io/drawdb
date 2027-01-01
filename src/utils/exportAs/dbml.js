@@ -24,7 +24,7 @@ function parseDefaultDbml(field, database) {
 }
 
 function columnDefault(field, database) {
-  if (!field.default) {
+  if (field.default == null) {
     return "";
   }
 
