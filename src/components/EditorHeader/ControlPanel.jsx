@@ -568,7 +568,7 @@ export default function ControlPanel({
                 notNull: false,
                 increment: false,
                 comment: "",
-                id: nanoid(),
+                id: a.fid,
               },
             ],
           });
