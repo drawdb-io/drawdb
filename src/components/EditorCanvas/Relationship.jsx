@@ -2,7 +2,6 @@ import {
   memo,
   useCallback,
   useContext,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -180,7 +179,6 @@ const RelationshipPath = memo(function RelationshipPath({
   }, [pathValues, composite, settings.showComments, stub]);
 
   const pathRef = useRef();
-  const labelRef = useRef();
   const [hovered, setHovered] = useState(false);
   const [anchors, setAnchors] = useState(null);
 
@@ -189,10 +187,6 @@ const RelationshipPath = memo(function RelationshipPath({
       setAnchors(null);
       return;
     }
-
-    const labelBox = labelRef.current?.getBBox();
-    const labelWidth = labelBox?.width ?? 0;
-    const labelHeight = labelBox?.height ?? 0;
 
     let labelPoint, startPoint, endPoint, startFoot, endFoot;
     if (composite) {
@@ -222,16 +216,13 @@ const RelationshipPath = memo(function RelationshipPath({
     }
 
     setAnchors({
-      label: {
-        x: labelPoint.x - labelWidth / 2,
-        y: labelPoint.y + labelHeight / 2,
-      },
+      label: { x: labelPoint.x, y: labelPoint.y },
       start: { x: startPoint.x, y: startPoint.y },
       end: { x: endPoint.x, y: endPoint.y },
       startFoot,
       endFoot,
     });
-  }, [d, composite, data.name, settings.showRelationshipLabels]);
+  }, [d, composite]);
 
   let cardinalityStart = "1";
   let cardinalityEnd = "1";
@@ -294,14 +285,15 @@ const RelationshipPath = memo(function RelationshipPath({
         fill="none"
         cursor="pointer"
       />
-      {settings.showRelationshipLabels && (
+      {anchors && settings.showRelationshipLabels && (
         <text
-          x={anchors?.label.x ?? 0}
-          y={anchors?.label.y ?? 0}
+          x={anchors.label.x}
+          y={anchors.label.y}
           fill={data.color ?? (settings.mode === "dark" ? "lightgrey" : "#333")}
           fontSize={labelFontSize}
           fontWeight={500}
-          ref={labelRef}
+          textAnchor="middle"
+          dominantBaseline="central"
           className="group-hover:fill-sky-600"
         >
           {data.name}
@@ -376,7 +368,7 @@ function CardinalityLabel({ x, y, text, color, r = 12, padding = 14 }) {
   const [textWidth, setTextWidth] = useState(0);
   const textRef = useRef(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (textRef.current) {
       const bbox = textRef.current.getBBox();
       setTextWidth(bbox.width);
@@ -402,7 +394,7 @@ function CardinalityLabel({ x, y, text, color, r = 12, padding = 14 }) {
         fill="white"
         strokeWidth="0.5"
         textAnchor="middle"
-        alignmentBaseline="middle"
+        dominantBaseline="central"
       >
         {text}
       </text>
