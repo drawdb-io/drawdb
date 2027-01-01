@@ -56,7 +56,7 @@ export default function TypesContextProvider({ children }) {
             index: types.length,
             type: data?.type ?? {
               id,
-              name: `type_${prev.length}`,
+              name: `type_${types.length}`,
               fields: [],
               comment: "",
             },

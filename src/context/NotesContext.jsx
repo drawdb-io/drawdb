@@ -52,6 +52,7 @@ export default function NotesContextProvider({ children }) {
         {
           action: Action.ADD,
           element: ObjectType.NOTE,
+          data: created,
           message: t("add_note"),
         },
       ]);
