@@ -121,7 +121,8 @@ const vi = {
     autoincrement: "Tự động tăng",
     default_value: "Giá trị mặc định",
     check: "Kiểm tra ràng buộc",
-    this_will_appear_as_is: "*Điều này sẽ xuất hiện trong đoạn lệnh được tạo như hiện tại",
+    this_will_appear_as_is:
+      "*Điều này sẽ xuất hiện trong đoạn lệnh được tạo như hiện tại",
     comment: "Bình luận",
     add_field: "Thêm cột",
     values: "Giá trị",
@@ -188,7 +189,8 @@ const vi = {
     duplicate_types: "Các kiểu trùng lặp theo tên '{{typeName}}'",
     type_w_no_fields: "Khai báo một kiểu rỗng '{{typeName}}' không có cột nào",
     empty_type_field_name: "Thiếu tên cột trong kiểu '{{typeName}}'",
-    empty_type_field_type: "Thiếu kiểu dữ liệu của cột trong kiểu '{{typeName}}'",
+    empty_type_field_type:
+      "Thiếu kiểu dữ liệu của cột trong kiểu '{{typeName}}'",
     no_values_for_type_field:
       "Cột '{{fieldName}}' của kiểu '{{typeName}}' thuộc kiểu `{{type}}` nhưng không có giá trị nào được chỉ định",
     duplicate_type_fields:
@@ -225,7 +227,8 @@ const vi = {
     no_enums: "Không có enum",
     no_enums_text: "Định nghĩa enum ở đây",
     declare_array: "Khai báo mảng",
-    empty_index_name: "Định nghĩa chỉ mục không có tên trong bảng '{{tableName}}'",
+    empty_index_name:
+      "Định nghĩa chỉ mục không có tên trong bảng '{{tableName}}'",
     didnt_find_diagram: "Ôi! Không tìm thấy sơ đồ.",
     unsigned: "Unsigned",
     share: "Chia sẻ",
@@ -280,14 +283,19 @@ const vi = {
     no_foreign_keys_found: "Không tìm thấy quan hệ nào",
     all_relations_already_connected: "Tất cả quan hệ đã được kết nối",
     auto_connect_fk_modal_title: "Tự động kết nối khóa ngoại",
-    auto_connect_fk_modal_description: "Để tự động thiết lập quan hệ PK/FK, các cột của bạn nên tuân theo quy ước đặt tên chuẩn:",
-    auto_connect_fk_rule_1: "Tiền tố bảng + cột PK (ví dụ: user_id hoặc users_id cho bảng 'users' có khóa chính 'id')",
-    auto_connect_fk_rule_2: "Tên cột PK trùng khớp (ví dụ: author_id khớp với author_id trong bảng cha)",
-    auto_connect_fk_modal_question: "Bạn có muốn quét sơ đồ và tạo các quan hệ tương ứng không?",
+    auto_connect_fk_modal_description:
+      "Để tự động thiết lập quan hệ PK/FK, các cột của bạn nên tuân theo quy ước đặt tên chuẩn:",
+    auto_connect_fk_rule_1:
+      "Tiền tố bảng + cột PK (ví dụ: user_id hoặc users_id cho bảng 'users' có khóa chính 'id')",
+    auto_connect_fk_rule_2:
+      "Tên cột PK trùng khớp (ví dụ: author_id khớp với author_id trong bảng cha)",
+    auto_connect_fk_modal_question:
+      "Bạn có muốn quét sơ đồ và tạo các quan hệ tương ứng không?",
     see_all: "Xem tất cả",
     migrations: "Migration",
     generate_migration: "Tạo migration",
-    migration_not_supported_generic: "Migration không được hỗ trợ cho sơ đồ chung.",
+    migration_not_supported_generic:
+      "Migration không được hỗ trợ cho sơ đồ chung.",
     no_migration_needed: "Không cần migration",
     scripts: "Script",
     json_diff: "So sánh JSON",
@@ -297,7 +305,8 @@ const vi = {
     show_comments: "Hiển thị bình luận",
     configure_custom_types: "Cấu hình kiểu tùy chỉnh",
     type_color: "Màu",
-    custom_types_description: "Định nghĩa các kiểu dữ liệu tùy chỉnh không được hỗ trợ mặc định. Các kiểu này sẽ có sẵn khi tạo hoặc chỉnh sửa cột.",
+    custom_types_description:
+      "Định nghĩa các kiểu dữ liệu tùy chỉnh không được hỗ trợ mặc định. Các kiểu này sẽ có sẵn khi tạo hoặc chỉnh sửa cột.",
     type_data_corrupted: "Các kiểu đã cấu hình bị hỏng.",
     no_custom_types: "Bạn chưa cấu hình kiểu nào",
     close: "Đóng",
@@ -340,15 +349,19 @@ const vi = {
     duplicate_views: "Các view trùng lặp với tên '{{viewName}}'",
     view_name_clashes_w_table: "View '{{viewName}}' trùng tên với một bảng",
     join_w_no_table: "JOIN không có bảng trong view '{{viewName}}'",
-    join_w_no_condition: "JOIN trên '{{tableName}}' trong view '{{viewName}}' không có điều kiện",
-    join_out_of_order: "JOIN trên '{{tableName}}' trong view '{{viewName}}' tham chiếu đến một bảng được JOIN sau nó",
+    join_w_no_condition:
+      "JOIN trên '{{tableName}}' trong view '{{viewName}}' không có điều kiện",
+    join_out_of_order:
+      "JOIN trên '{{tableName}}' trong view '{{viewName}}' tham chiếu đến một bảng được JOIN sau nó",
     empty_view_column: "Cột đầu ra trống trong view '{{viewName}}'",
-    duplicate_view_columns: "Cột đầu ra '{{columnName}}' bị trùng lặp trong view '{{viewName}}'",
+    duplicate_view_columns:
+      "Cột đầu ra '{{columnName}}' bị trùng lặp trong view '{{viewName}}'",
     lock: "Khóa",
     unlock: "Mở khóa",
     edit_dbml: "Chỉnh sửa DBML",
     dbml_problem: "Ln {{line}}, Col {{column}}: {{message}}",
-    move_to_cloud_prompt: "Sơ đồ này được lưu cục bộ trên trình duyệt của bạn. Chuyển lên đám mây?",
+    move_to_cloud_prompt:
+      "Sơ đồ này được lưu cục bộ trên trình duyệt của bạn. Chuyển lên đám mây?",
     move: "Chuyển",
     dismiss: "Bỏ qua",
     view_actions: "Thao tác view",
@@ -365,16 +378,22 @@ const vi = {
     templates: "Mẫu",
     diagrams: "Sơ đồ",
     logo: "logo",
-    check_syntax_errors: "Vui lòng kiểm tra lỗi cú pháp hoặc báo cho chúng tôi về lỗi này.",
+    check_syntax_errors:
+      "Vui lòng kiểm tra lỗi cú pháp hoặc báo cho chúng tôi về lỗi này.",
     parse_error_at: "{{name}} [Ln {{line}}, Col {{column}}]: {{message}}",
     overwrite_checkbox: "ô đánh dấu ghi đè",
     file_contains_error: "Tệp có lỗi.",
-    file_missing_diagram_properties: "Tệp thiếu các thuộc tính cần thiết cho một sơ đồ.",
-    imported_diagram_database_mismatch: "Sơ đồ được nhập và sơ đồ đang mở không dùng cùng loại cơ sở dữ liệu.",
-    relationship_references_missing_table: "Quan hệ {{relationshipName}} tham chiếu đến một bảng không tồn tại.",
-    relationship_references_missing_field: "Quan hệ {{relationshipName}} tham chiếu đến một cột không tồn tại.",
+    file_missing_diagram_properties:
+      "Tệp thiếu các thuộc tính cần thiết cho một sơ đồ.",
+    imported_diagram_database_mismatch:
+      "Sơ đồ được nhập và sơ đồ đang mở không dùng cùng loại cơ sở dữ liệu.",
+    relationship_references_missing_table:
+      "Quan hệ {{relationshipName}} tham chiếu đến một bảng không tồn tại.",
+    relationship_references_missing_field:
+      "Quan hệ {{relationshipName}} tham chiếu đến một cột không tồn tại.",
     ready_to_import: "Mọi thứ đều ổn. Bạn có thể nhập ngay.",
-    import_will_overwrite_current: "Sơ đồ hiện tại không trống. Nhập sơ đồ mới sẽ ghi đè các thay đổi hiện tại.",
+    import_will_overwrite_current:
+      "Sơ đồ hiện tại không trống. Nhập sơ đồ mới sẽ ghi đè các thay đổi hiện tại.",
     all: "Tất cả",
     all_databases: "Tất cả cơ sở dữ liệu",
     all_types: "Tất cả kiểu",
@@ -386,6 +405,61 @@ const vi = {
     no_diagrams_match_filters: "Không có sơ đồ nào khớp với bộ lọc của bạn.",
     failed_to_load_short: "Không thể tải",
     invalid_dbml: "DBML không hợp lệ",
+    indexed: "Có chỉ mục",
+    index: "Chỉ mục",
+    area_table_count_one: "{{count}} bảng",
+    area_table_count_other: "{{count}} bảng",
+    back: "Quay lại",
+    next: "Tiếp theo",
+    not_supported: "Không hỗ trợ",
+    start_template: "Dùng mẫu có sẵn",
+    start_template_description:
+      "Chọn một lược đồ mẫu, chẳng hạn như lược đồ cho blog hoặc cửa hàng trực tuyến.",
+    start_blank: "Sơ đồ trống",
+    start_blank_description: "Thiết kế lược đồ mới từ đầu.",
+    start_database_description:
+      "Chạy truy vấn chỉ đọc trên cơ sở dữ liệu của bạn rồi dán kết quả.",
+    start_sql_description: "Dán hoặc tải lên các câu lệnh CREATE TABLE.",
+    start_dbml_description:
+      "Tải lên tệp .dbml, chẳng hạn như tệp từ dbdiagram.io.",
+    start_json_description: "Mở sơ đồ đã xuất từ drawDB.",
+    layout_dagre_left_to_right: "Phân lớp từ trái sang phải",
+    layout_dagre_top_to_bottom: "Phân lớp từ trên xuống dưới",
+    layout_elk_layered: "Phân lớp theo vị trí các cột (ELK)",
+    layout_elk_stress: "Gom cụm (ELK stress)",
+    layout_by_subject_area: "Theo vùng",
+    import_from_database: "Nhập từ cơ sở dữ liệu",
+    schema_query_instructions:
+      "Dùng công cụ SQL bất kỳ để chạy truy vấn chỉ đọc này trên cơ sở dữ liệu {{database}} của bạn, rồi dán giá trị duy nhất mà truy vấn trả về vào ô bên phải. Thông tin đăng nhập luôn được giữ trên máy của bạn.",
+    requires_version: "Yêu cầu phiên bản {{version}} trở lên.",
+    schema_query_oracle_note:
+      "Các giá trị mặc định của cột sẽ không được nhập.",
+    query: "Truy vấn",
+    paste_result: "Dán kết quả",
+    schema_query_large:
+      "Lược đồ lớn? Một số công cụ SQL cắt bớt các giá trị dài. Hãy tải truy vấn xuống, chạy từ dòng lệnh rồi tải lên tệp kết quả:",
+    upload_query_result: "Tải lên kết quả truy vấn (.json hoặc .txt)",
+    invalid_query_result:
+      "Có vẻ đây không phải là kết quả truy vấn. Hãy sao chép toàn bộ giá trị của drawdb_schema.",
+    truncated_query_result:
+      "Kết quả truy vấn không đầy đủ. Có thể công cụ SQL đã cắt bớt kết quả. Hãy chạy truy vấn từ dòng lệnh rồi tải tệp kết quả lên.",
+    import_db_summary: "Đã nhập {{tables}} và {{relationships}}.",
+    import_db_skipped: "Đã bỏ qua: {{items}}.",
+    import_db_tables_one: "{{count}} bảng",
+    import_db_tables_other: "{{count}} bảng",
+    import_db_relationships_one: "{{count}} quan hệ",
+    import_db_relationships_other: "{{count}} quan hệ",
+    import_db_views_one: "{{count}} khung nhìn",
+    import_db_views_other: "{{count}} khung nhìn",
+    import_db_indexes_one: "{{count}} chỉ mục biểu thức hoặc chỉ mục một phần",
+    import_db_indexes_other:
+      "{{count}} chỉ mục biểu thức hoặc chỉ mục một phần",
+    import_db_checks_one: "{{count}} ràng buộc kiểm tra",
+    import_db_checks_other: "{{count}} ràng buộc kiểm tra",
+    sql_header: "Phần đầu tệp SQL",
+    sql_header_description:
+      "Các câu lệnh được ghi ở đầu mỗi tệp SQL khi xuất, trước phần định nghĩa lược đồ.",
+    move_to_cloud: "Chuyển lên đám mây",
   },
 };
 
