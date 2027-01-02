@@ -7,6 +7,7 @@ import {
   dbmlFieldSize,
   dbmlTypeName,
   inlineEnumTypeName,
+  isDbmlLiteral,
   isInlineEnumType,
   quoteIdentifier,
 } from "../dbml/types";
@@ -17,7 +18,9 @@ function parseDefaultDbml(field, database) {
   }
 
   if (isKeyword(field.default) || !dbToTypes[database][field.type]?.hasQuotes) {
-    return field.default;
+    return isKeyword(field.default) && !isDbmlLiteral(field.default)
+      ? `\`${field.default}\``
+      : field.default;
   }
 
   return `'${escapeQuotes(field.default)}'`;
