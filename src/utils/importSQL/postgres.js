@@ -252,6 +252,8 @@ export function fromPostgres(ast, diagramDb = DB.GENERIC, existingTables = []) {
         const table = tables.find((t) => t.name === e.table.table);
 
         if (table && index.fields.every(Boolean)) {
+          // Postgres allows CREATE INDEX without a name
+          index.name ||= `${table.name}_index_${table.indices.length}`;
           table.indices.push(index);
           table.indices.forEach((i, j) => {
             i.id = j;
