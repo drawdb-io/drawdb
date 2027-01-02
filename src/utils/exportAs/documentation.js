@@ -4,7 +4,12 @@ import { jsonToMermaid } from "./mermaid";
 import { databases } from "../../data/databases";
 import { getRelationshipFields } from "../utils";
 
+function escapeMarkdownCell(cell) {
+  return (cell ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, "<br>");
+}
+
 function formatMarkdownTable(headers, rows) {
+  rows = rows.map((row) => row.map(escapeMarkdownCell));
   const allRows = [headers, ...rows];
   const colWidths = headers.map((_, colIndex) =>
     Math.max(...allRows.map((row) => (row[colIndex] ?? "").length)),
