@@ -47,6 +47,18 @@ export function generateSchema(type) {
     )}\n\t\t\t},\n\t\t\t"additionalProperties": false\n\t\t}`;
 }
 
+// Generic types that PostgreSQL knows by another name
+const postgresTypes = {
+  DOUBLE: "double precision",
+  NUMBER: "numeric",
+  VARCHAR2: "varchar",
+  BINARY: "bit",
+  VARBINARY: "bit varying",
+  BLOB: "bytea",
+  CLOB: "text",
+  NCLOB: "text",
+};
+
 export function getTypeString(
   field,
   currentDb,
@@ -92,23 +104,14 @@ export function getTypeString(
     if (field.type === "DATETIME") {
       return `timestamp`;
     }
-    if (dbToTypes[currentDb][field.type].isSized && field.size) {
-      const type =
-        field.type === "BINARY"
-          ? "bit"
-          : field.type === "VARBINARY"
-            ? "bit varying"
-            : field.type.toLowerCase();
-      return `${type}(${field.size})`;
-    }
-    if (
-      dbToTypes[currentDb][field.type].hasPrecision &&
-      field.size &&
-      field.size.trim() !== ""
-    ) {
-      return `${field.type.toLowerCase()}${field.size ? `(${field.size})` : ""}`;
-    }
-    return field.type.toLowerCase();
+    const type = postgresTypes[field.type] ?? field.type.toLowerCase();
+    const { isSized, hasPrecision } = dbToTypes[currentDb][field.type];
+    const hasSize =
+      (isSized || hasPrecision) &&
+      String(field.size ?? "").trim() !== "" &&
+      // PostgreSQL has no TEXT(n), FLOAT(m,d) or DOUBLE(m,d)
+      !["TEXT", "FLOAT", "DOUBLE"].includes(field.type);
+    return hasSize ? `${type}(${field.size})` : type;
   } else if (dbms === DB.MSSQL) {
     let type = field.type;
     switch (field.type) {
