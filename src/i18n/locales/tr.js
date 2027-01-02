@@ -387,6 +387,62 @@ const tr = {
     no_diagrams_match_filters: "Filtrelerinizle eşleşen diyagram yok.",
     failed_to_load_short: "Yüklenemedi",
     invalid_dbml: "Geçersiz DBML",
+    indexed: "İndeksli",
+    index: "İndeks",
+    area_table_count_one: "{{count}} tablo",
+    area_table_count_other: "{{count}} tablo",
+    back: "Geri",
+    next: "İleri",
+    not_supported: "Desteklenmiyor",
+    start_template: "Şablondan",
+    start_template_description:
+      "Blog veya internet mağazası gibi hazır bir şema seçin.",
+    start_blank: "Boş tuval",
+    start_blank_description: "Sıfırdan yeni bir şema tasarlayın.",
+    start_database_description:
+      "Veritabanınızda salt okunur bir sorgu çalıştırın ve sonucu yapıştırın.",
+    start_sql_description: "CREATE TABLE ifadelerini yapıştırın veya yükleyin.",
+    start_dbml_description:
+      "Bir .dbml dosyası yükleyin, örneğin dbdiagram.io’dan alınmış.",
+    start_json_description: "drawDB’den dışa aktarılmış bir diyagramı açın.",
+    layout_dagre_left_to_right: "Katmanlı, soldan sağa",
+    layout_dagre_top_to_bottom: "Katmanlı, yukarıdan aşağıya",
+    layout_elk_layered: "Sütun satırlarına göre katmanlı (ELK)",
+    layout_elk_stress: "Kümelenmiş (ELK stress)",
+    layout_by_subject_area: "Konu alanına göre",
+    import_from_database: "Veritabanından içe aktar",
+    schema_query_instructions:
+      "Bu salt okunur sorguyu herhangi bir SQL istemcisinde {{database}} veritabanınızda çalıştırın, ardından döndürdüğü tek değeri sağdaki alana yapıştırın. Kimlik bilgileriniz bilgisayarınızdan çıkmaz.",
+    requires_version: "{{version}} veya üzeri gerekir.",
+    schema_query_oracle_note: "Sütun varsayılan değerleri içe aktarılmaz.",
+    query: "Sorgu",
+    paste_result: "Sonucu yapıştırın",
+    schema_query_large:
+      "Şema büyük mü? Bazı SQL istemcileri uzun değerleri keser. Sorguyu indirin, komut satırından çalıştırın ve yazdığı dosyayı yükleyin:",
+    upload_query_result: "Sorgu sonucunu yükleyin (.json veya .txt)",
+    invalid_query_result:
+      "Bu, sorgu sonucuna benzemiyor. drawdb_schema değerinin tamamını kopyalayın.",
+    truncated_query_result:
+      "Sorgu sonucu yarıda kesilmiş. Büyük olasılıkla SQL istemciniz kesti; sorguyu komut satırından çalıştırıp dosyayı yükleyin.",
+    import_db_summary: "{{tables}} ve {{relationships}} içe aktarıldı.",
+    import_db_skipped: "İçe aktarılmayanlar: {{items}}.",
+    import_db_tables_one: "{{count}} tablo",
+    import_db_tables_other: "{{count}} tablo",
+    import_db_relationships_one: "{{count}} ilişki",
+    import_db_relationships_other: "{{count}} ilişki",
+    import_db_views_one: "{{count}} görünüm",
+    import_db_views_other: "{{count}} görünüm",
+    import_db_indexes_one: "{{count}} ifade indeksi veya kısmi indeks",
+    import_db_indexes_other: "{{count}} ifade indeksi veya kısmi indeks",
+    import_db_checks_one: "{{count}} CHECK kısıtlaması",
+    import_db_checks_other: "{{count}} CHECK kısıtlaması",
+    sql_header: "SQL üstbilgisi",
+    sql_header_description:
+      "Her SQL dışa aktarımının en üstüne, şemadan önce yazılan ifadeler.",
+    move_to_cloud: "Buluta taşı",
+    diagram_not_found: "Diyagram bulunamadı.",
+    diagram_changed_in_another_tab:
+      "Bu diyagram başka bir sekmede değiştirildi. Kaydetmeden önce yeniden yükleyin.",
   },
 };
 
