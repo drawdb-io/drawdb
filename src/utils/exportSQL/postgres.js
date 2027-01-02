@@ -3,6 +3,7 @@ import {
   escapeQuotes,
   exportFieldComment,
   parseDefault,
+  typeFieldSize,
   uniqueConstraintClause,
   getFkColumnNames,
 } from "./shared";
@@ -22,7 +23,9 @@ function tablesToPostgres(diagram) {
     .map(
       (type) =>
         `CREATE TYPE ${type.name} AS (\n${type.fields
-          .map((f) => `\t${f.name} ${f.type}`)
+          .map(
+            (f) => `\t${f.name} ${f.type}${typeFieldSize(f, diagram.database)}`,
+          )
           .join(",\n")}\n);${
           type.comment?.trim()
             ? `\n\nCOMMENT ON TYPE "${type.name}" IS '${escapeQuotes(type.comment)}';`

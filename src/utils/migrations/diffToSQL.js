@@ -2,6 +2,7 @@ import {
   escapeQuotes,
   parseDefault,
   exportFieldComment,
+  typeFieldSize,
   uniqueConstraintClause,
 } from "../exportSQL/shared";
 import { DB } from "../../data/constants";
@@ -221,7 +222,7 @@ function normalizeFkAction(s) {
 function toTypeDefinition(type, database, q) {
   if (!type || !databases[database]?.hasTypes) return null;
   const fields = (type.fields || [])
-    .map((f) => `\t${q(f.name)} ${f.type}`)
+    .map((f) => `\t${q(f.name)} ${f.type}${typeFieldSize(f, database)}`)
     .join(",\n");
   let s = `CREATE TYPE ${q(type.name)} AS (\n${fields}\n);`;
   if (type.comment?.trim()) {
