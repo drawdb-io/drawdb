@@ -7,6 +7,7 @@ import {
 } from "./shared";
 
 import { dbToTypes } from "../../data/datatypes";
+import { isFunction } from "../utils";
 
 function tablesToSqlite(diagram) {
   return diagram.tables
@@ -21,7 +22,7 @@ function tablesToSqlite(diagram) {
               field.name
             }" ${field.type}${field.notNull ? " NOT NULL" : ""}${
               field.unique ? " UNIQUE" : ""
-            }${field.default !== "" ? ` DEFAULT ${parseDefault(field, diagram.database)}` : ""}${
+            }${field.default !== "" ? ` DEFAULT ${sqliteDefault(field, diagram.database)}` : ""}${
               field.check === "" ||
               !dbToTypes[diagram.database][field.type].hasCheck
                 ? ""
@@ -51,4 +52,10 @@ function tablesToSqlite(diagram) {
 
 export function toSqlite(diagram) {
   return appendViews(tablesToSqlite(diagram), diagram);
+}
+
+// SQLite only accepts an expression default inside parentheses
+function sqliteDefault(field, database) {
+  const value = parseDefault(field, database);
+  return isFunction(field.default) ? `(${value})` : value;
 }
