@@ -8,6 +8,7 @@ import {
   exprToSQL,
   findReferencedTable,
   referencedFieldNames,
+  stringValue,
   tableName,
 } from "./shared";
 
@@ -66,9 +67,9 @@ export function fromPostgres(ast, diagramDb = DB.GENERIC, existingTables = []) {
     if (isArray && databases[diagramDb].hasArrays) field.isArray = true;
 
     if (d.definition?.expr && d.definition.expr.type === "expr_list") {
-      field.values = d.definition.expr.value.map((v) => v.value);
+      field.values = d.definition.expr.value.map((v) => stringValue(v));
     }
-    field.comment = d.comment ? d.comment.value.value : "";
+    field.comment = d.comment ? stringValue(d.comment.value) : "";
     field.unique = false;
     if (d.unique) field.unique = true;
     field.increment = false;
@@ -106,7 +107,7 @@ export function fromPostgres(ast, diagramDb = DB.GENERIC, existingTables = []) {
           .map((v) => v.value ?? v.expr.value)
           .join(", ")}]`;
       } else if (d.default_val.value.value !== undefined) {
-        defaultValue = d.default_val.value.value.toString();
+        defaultValue = stringValue(d.default_val.value).toString();
       } else {
         defaultValue = exprToSQL(d.default_val.value, DB.POSTGRES);
       }
@@ -261,7 +262,7 @@ export function fromPostgres(ast, diagramDb = DB.GENERIC, existingTables = []) {
         if (e.resource === "enum") {
           const newEnum = {
             name: e.name.name,
-            values: e.create_definitions.value.map((x) => x.value),
+            values: e.create_definitions.value.map((x) => stringValue(x)),
             id: nanoid(),
           };
           enums.push(newEnum);
@@ -312,7 +313,7 @@ export function fromPostgres(ast, diagramDb = DB.GENERIC, existingTables = []) {
       if (e.target.type === "table") {
         const table = tables.find((t) => t.name === e.target?.name?.table);
         if (table) {
-          table.comment = e.expr.expr.value;
+          table.comment = stringValue(e.expr.expr);
         }
       } else if (e.target.type === "column") {
         const table = tables.find((t) => t.name === e.target?.name?.table);
@@ -321,7 +322,7 @@ export function fromPostgres(ast, diagramDb = DB.GENERIC, existingTables = []) {
             (f) => f.name === e.target?.name?.column?.expr?.value,
           );
           if (field) {
-            field.comment = e.expr.expr.value;
+            field.comment = stringValue(e.expr.expr);
           }
         }
       }

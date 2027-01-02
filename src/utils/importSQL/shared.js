@@ -4,6 +4,15 @@ import { DB } from "../../data/constants";
 
 const exprParser = new Parser();
 
+// The parser keeps the doubled quote that escapes a ' inside a single-quoted
+// string ('it''s'), so it has to be turned back into one quote when stored.
+export function stringValue(node) {
+  if (node?.type === "single_quote_string" && typeof node.value === "string") {
+    return node.value.replaceAll("''", "'");
+  }
+  return node?.value;
+}
+
 export function exprToSQL(expr, db) {
   if (expr.type === "column_ref")
     return expr.column?.expr?.value ?? expr.column;
