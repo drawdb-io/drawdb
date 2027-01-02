@@ -238,6 +238,23 @@ function toEnumDefinition(e, database, q) {
   return `CREATE TYPE ${q(e.name)} AS ENUM (\n${values}\n);`;
 }
 
+// Finds the element that a key such as "tables[id=a1,name=users]" stands for
+function findByKey(elements, key) {
+  const id = key.match(/\[id=([^,\]]+)/)?.[1];
+  return elements?.find((element) => String(element.id) === id);
+}
+
+// These need MODIFY COLUMN in MySQL and MariaDB
+const modifiedProperties = [
+  "type",
+  "size",
+  "values",
+  "unsigned",
+  "notNull",
+  "increment",
+  "comment",
+];
+
 export const generateMigrationSQL = (
   diff,
   database = DB.POSTGRES,
@@ -309,19 +326,35 @@ export const generateMigrationSQL = (
               }
             }
 
+            if (
+              (database === DB.MYSQL || database === DB.MARIADB) &&
+              modifiedProperties.includes(property)
+            ) {
+              // MODIFY COLUMN drops every attribute that it does not repeat.
+              // Keys and checks are not attributes and would be added again.
+              const modifyColumn = (diagram) => {
+                const table = findByKey(diagram.tables, keys[0]);
+                const field = findByKey(table.fields, childPart);
+                const definition = columnDefinition(
+                  { ...field, unique: false, primary: false, check: "" },
+                  database,
+                );
+                return `ALTER TABLE ${q(name)} MODIFY COLUMN ${q(columnName)} ${definition};`;
+              };
+              const statement = modifyColumn(diagrams.to);
+              if (!up.includes(statement)) {
+                up.push(statement);
+                down.push(modifyColumn(diagrams.from));
+              }
+              break;
+            }
+
             switch (property) {
               case "type": {
                 if (database === DB.SQLITE) {
                   break;
                 }
-                if (database === DB.MYSQL || database === DB.MARIADB) {
-                  up.push(
-                    `ALTER TABLE ${q(name)} MODIFY COLUMN ${q(columnName)} ${change.to};`,
-                  );
-                  down.push(
-                    `ALTER TABLE ${q(name)} MODIFY COLUMN ${q(columnName)} ${change.from};`,
-                  );
-                } else if (database === DB.ORACLESQL) {
+                if (database === DB.ORACLESQL) {
                   up.push(
                     `ALTER TABLE ${q(name)} MODIFY (${q(columnName)} ${change.to});`,
                   );
@@ -343,12 +376,8 @@ export const generateMigrationSQL = (
                 if (database === DB.SQLITE) {
                   break;
                 } else {
-                  const nn =
-                    database === DB.MYSQL || database === DB.MARIADB
-                      ? (v) =>
-                          `ALTER TABLE ${q(name)} MODIFY COLUMN ${q(columnName)} ${columnType}${v ? " NOT NULL" : ""};`
-                      : (v) =>
-                          `ALTER TABLE ${q(name)} ALTER COLUMN ${q(columnName)} ${v ? "SET NOT NULL" : "DROP NOT NULL"};`;
+                  const nn = (v) =>
+                    `ALTER TABLE ${q(name)} ALTER COLUMN ${q(columnName)} ${v ? "SET NOT NULL" : "DROP NOT NULL"};`;
                   if (change.to) {
                     up.push(nn(true));
                     down.push(nn(false));
@@ -443,14 +472,7 @@ export const generateMigrationSQL = (
               }
 
               case "comment": {
-                if (database === DB.MYSQL || database === DB.MARIADB) {
-                  up.push(
-                    `ALTER TABLE ${q(name)} MODIFY COLUMN ${q(columnName)} ${columnType} COMMENT '${escapeQuotes(String(change.to ?? ""))}';`,
-                  );
-                  down.push(
-                    `ALTER TABLE ${q(name)} MODIFY COLUMN ${q(columnName)} ${columnType} COMMENT '${escapeQuotes(String(change.from ?? ""))}';`,
-                  );
-                } else if (database === DB.MSSQL) {
+                if (database === DB.MSSQL) {
                   up.push(
                     `EXEC sp_addextendedproperty @name=N'MS_Description', @value=N'${escapeQuotes(String(change.to ?? "")).replace(/'/g, "''")}', @level0type=N'SCHEMA',@level0name=N'dbo', @level1type=N'TABLE',@level1name=N'${name}', @level2type=N'COLUMN',@level2name=N'${columnName}';`,
                   );
@@ -529,14 +551,7 @@ export const generateMigrationSQL = (
               case "size": {
                 if (database === DB.SQLITE) break;
 
-                if (database === DB.MYSQL || database === DB.MARIADB) {
-                  up.push(
-                    `ALTER TABLE ${q(name)} MODIFY COLUMN ${q(columnName)} ${columnType}(${change.to});`,
-                  );
-                  down.push(
-                    `ALTER TABLE ${q(name)} MODIFY COLUMN ${q(columnName)} ${columnType}(${change.from});`,
-                  );
-                } else if (database === DB.ORACLESQL) {
+                if (database === DB.ORACLESQL) {
                   up.push(
                     `ALTER TABLE ${q(name)} MODIFY (${q(columnName)} ${columnType}(${change.to}));`,
                   );
